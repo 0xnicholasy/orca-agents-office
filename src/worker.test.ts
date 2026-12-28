@@ -14,7 +14,7 @@ async function setup({ shown = 'identity:0', reveal }: { shown?: string; reveal?
   const revealed: string[] = []
   let lists = 0
   const host = mockHost({
-    capabilities: ['workspace:read', 'workspace:write', 'agent:read', 'storage:own'],
+    capabilities: ['workspace:read', 'workspace:write', 'agent:read'],
     results: {
       'workspace.readContext': { workspaceId: shown, branch: 'main', displayName: 'main', terminals: [] },
       'workspace.list': WORKSPACES,

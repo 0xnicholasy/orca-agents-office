@@ -83,6 +83,41 @@ test('somebody new comes in at the reception, and somebody gone walks out', () =
   assert.equal(view.engine.where('b').at, undefined)
 })
 
+test('a new room moves nobody out of theirs', () => {
+  const view = run(office(person('a')))
+  view.engine.jump(-1)
+  view.pass(15_000)
+  const room = () => roomAt(view.engine.map()!, view.engine.player()!.x, view.engine.player()!.y)
+  const before = room()
+  assert.ok(before && before !== 'team:t')
+  const two = { ...office(person('a'), person('b', { team: 'u' })), teams: [{ id: 't', name: 'team' }, { id: 'u', name: 'also' }] }
+  view.update(two)
+  assert.equal(view.engine.map()!.rooms.filter(({ kind }) => kind === 'team').length, 2)
+  assert.equal(room(), before)
+  assert.equal(view.roomOf('a'), 'team:t')
+  assert.equal(view.roomOf('b'), 'reception')
+})
+
+test('the last person of a workspace walks out before its room goes', () => {
+  const view = run({ ...office(person('a'), person('b', { team: 'u' })), teams: [{ id: 't', name: 'team' }, { id: 'u', name: 'also' }] })
+  const rooms = () => view.engine.map()!.rooms.filter(({ kind }) => kind === 'team').map(({ id }) => id)
+  view.update(office(person('a')))
+  view.pass(TICK_MS)
+  assert.ok(view.engine.where('b').at)
+  assert.deepEqual(rooms(), ['team:u', 'team:t'])
+  view.pass(20_000)
+  assert.equal(view.engine.where('b').at, undefined)
+  assert.deepEqual(rooms(), ['team:t'])
+  assert.equal(view.roomOf('a'), 'team:t')
+})
+
+test('one more subagent leaves the office as it is', () => {
+  const view = run(office(person('a')))
+  const map = view.engine.map()
+  view.update(office(person('a'), person('a/1', { chat: 'a' })))
+  assert.equal(view.engine.map(), map)
+})
+
 test('a crowd gets a place each, inside the walls', () => {
   const view = run(office(...Array.from({ length: 7 }, (_, i) => person(`p${i}`))))
   const places = Array.from({ length: 7 }, (_, i) => view.engine.where(`p${i}`).at!)

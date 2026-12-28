@@ -2,13 +2,14 @@
 // keeps no clock of its own, so the tests can run it tick by tick.
 import { centreOf } from '../office/camera'
 import { spawnCat, stepCat, type Cat, type Random } from '../office/cat'
-import { buildOffice, canStand, DESK_PITCH, type OfficeMap, type Point, type TeamSpec } from '../office/map'
+import { buildOffice, canStand, CAT_FOOT, carry, DESK_PITCH, MIN_COLUMNS, roomAt, type OfficeMap, type Point } from '../office/map'
 import { assignTarget, enter, roomOf, seat, step, walkTo } from '../office/motion'
+import { findPath } from '../office/path'
 import { jumpRoom, spawnPlayer, stepPlayer, walkPlayer, type Player } from '../office/player'
 import { figuresOf, setOf, type SceneFigure, type SceneSet } from '../office/scene'
 import type { Facing, Motion, Pose, RoomId, Roster } from '../office/types'
 import { targetOf, THING_LABELS, type Target } from '../office/use'
-import type { Office, Person } from '../people'
+import type { Office, Person, Team } from '../people'
 
 export const TICK_MS = 100
 /** Somebody stays in a room at least this long, so quick tool calls do not make them turn around half way. */
@@ -70,33 +71,66 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
   /** When somebody last changed rooms, and when they finished, as seen here. */
   const movedAt = new Map<string, number>()
   const finishedAt = new Map<string, number>()
+  const teamOf = new Map<string, string>()
+  let teams: Team[] = []
   let version = 0
 
-  const homeOf = (team: string): RoomId => `team:${team}`
+  const homeOf = (team: string): `team:${string}` => `team:${team}`
   const playerRoom = () => (office.shown === null ? 'reception' : homeOf(office.shown))
   const say = (text: string, now: number) => void (caption = { text, until: now + CAPTION_MS })
 
-  /** Builds the map again when its rooms or its width changed; everybody is then seated at once. */
+  /** Today's rooms, and those of teams whose last people are still on their way out. */
+  function roomsNow(): Team[] {
+    const here = new Set(office.people.map(({ id }) => id))
+    const leaving = new Set(Object.keys(roster).flatMap((id) => (here.has(id) ? [] : [teamOf.get(id)])))
+    const kept = teams.filter(({ id }) => leaving.has(id) && !office.teams.some((team) => team.id === id))
+    return [...office.teams, ...kept].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  }
+
+  /** Builds the map again when its rooms or its width changed, and keeps everybody where they were in it. */
   function rebuild(now: number): void {
-    const busiest = Math.max(1, ...office.teams.map(({ id }) => office.people.filter(({ team }) => team === id).length))
-    const teams: TeamSpec[] = office.teams.map(({ id, name }) => ({ id: `team:${id}`, label: name }))
+    teams = roomsNow()
     // Without any workspace the top row would be one thick wall.
-    if (teams.length === 0) teams.push({ id: 'team:', label: 'Free desks' })
-    const width = Math.max(Math.floor(columns), teams.length * (Math.min(busiest, MAX_DESKS) * DESK_PITCH + 1) + 1)
-    const key = JSON.stringify([width, teams])
+    const specs = teams.length > 0 ? teams.map(({ id, name }) => ({ id: homeOf(id), label: name })) : [{ id: homeOf(''), label: 'Free desks' }]
+    // Two desks is the narrowest room there is.
+    const busiest = Math.max(2, ...teams.map(({ id }) => office.people.filter(({ team }) => team === id).length))
+    // It never gets narrower again, or rooms would move each time a subagent finishes.
+    const width = Math.max(Math.floor(columns), MIN_COLUMNS, specs.length * (Math.min(busiest, MAX_DESKS) * DESK_PITCH + 1) + 1, map?.columns ?? 0)
+    const key = JSON.stringify([width, specs])
     if (key === mapKey) return
     mapKey = key
-    map = buildOffice(width, teams)
-    set = setOf(map)
-    motion = {}
-    player = spawnPlayer(map, playerRoom())
-    cat = spawnCat(map, now, random)
-    if (typeof follow === 'object') follow = null
+    const old = map
+    const next = buildOffice(width, specs)
+    map = next
+    set = setOf(next)
+    if (!old) {
+      player = spawnPlayer(next, playerRoom())
+      cat = spawnCat(next, now, random)
+      return
+    }
+    const seats: Motion = {}
+    for (const [id, at] of Object.entries(motion)) {
+      // Somebody almost at their desk sits down at once: `seat` gives them a place.
+      const arriving = at.path.length > 0 && roomAt(old, at.x, at.y) === roster[id]?.room && roster[id]?.room !== 'reception'
+      const to = arriving ? null : carry(old, next, at)
+      if (to && !Object.values(seats).some(({ x, y }) => x === to.x && y === to.y)) seats[id] = { ...to, path: [] }
+    }
+    motion = seats
+    if (player) {
+      const at = carry(old, next, player)
+      const goal = player.path.at(-1)
+      const to = goal && carry(old, next, goal)
+      player = at ? { ...player, ...at, path: to ? findPath(next, at, to) : [] } : spawnPlayer(next, playerRoom())
+    }
+    const paws = cat && carry(old, next, cat, CAT_FOOT)
+    cat = cat && paws ? { ...cat, ...paws, path: [] } : spawnCat(next, now, random)
+    if (follow && typeof follow === 'object') follow = { x: (follow.x * next.columns) / old.columns, y: follow.y }
   }
 
   /** Where somebody belongs now, and how they look there. */
   function route(person: Person, now: number): void {
     const home = homeOf(person.team)
+    teamOf.set(person.id, person.team)
     const before = roster[person.id]
     const base = { id: person.id, label: person.name, tier: person.tier, faded: false }
     if (person.status === 'working') {
@@ -121,6 +155,7 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
     delete roster[id]
     movedAt.delete(id)
     finishedAt.delete(id)
+    teamOf.delete(id)
     if (follow === id) follow = null
   }
 
@@ -129,6 +164,7 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
     if (!map) return
     const here = new Set(office.people.map(({ id }) => id))
     const exit = roomOf(map, 'reception')!.doorStand
+    let left = false
     for (const person of office.people) route(person, now)
     for (const agent of Object.values(roster)) {
       if (here.has(agent.id)) {
@@ -138,8 +174,14 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
       const at = motion[agent.id]
       roster[agent.id] = { id: agent.id, label: agent.label, tier: agent.tier, room: 'reception', pose: 'idle', faded: true }
       motion = walkTo(motion, map, agent.id, exit)
-      if (!at || (at.x === exit.x && at.y === exit.y)) forget(agent.id)
+      if (at && (at.x !== exit.x || at.y !== exit.y)) continue
+      forget(agent.id)
+      left = true
     }
+    motion = seat(motion, map, roster)
+    if (!left) return
+    // Their room may have been kept only for them.
+    rebuild(now)
     motion = seat(motion, map, roster)
   }
 

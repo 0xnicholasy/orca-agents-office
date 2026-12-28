@@ -74,7 +74,7 @@ export function statusOf(agent: PsAgent, now: number): Status | null {
   const state = agent.state ?? ''
   const activity = agent.activity?.status ?? ''
   if (NEEDS_YOU.has(state) || NEEDS_YOU.has(activity)) return 'needs-you'
-  if (WORKING.has(state)) return 'working'
+  if (WORKING.has(state) || WORKING.has(activity)) return 'working'
   const age = now - (agent.updatedAt ?? 0)
   const waits = agent.activity?.unread === true && agent.activity.listed !== false && age < UNREAD_MS
   if (!waits && age >= FAREWELL_MS) return null

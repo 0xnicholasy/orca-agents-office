@@ -39,9 +39,6 @@
     },
     {
       "kind": "agent:read"
-    },
-    {
-      "kind": "storage:own"
     }
   ]
 }

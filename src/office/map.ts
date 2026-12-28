@@ -119,3 +119,27 @@ const holds = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y 
 
 /** The room a tile is in; undefined on walls, doors and in the corridor. */
 export const roomAt = (map: OfficeMap, x: number, y: number): RoomId | undefined => map.rooms.find((room) => holds(room.bounds, x, y))?.id
+
+/**
+ * Where a place in one office is in the next: the same desk, else the same spot in the same room, else level with it
+ * in the corridor. Null when nobody fits there.
+ */
+export function carry(from: OfficeMap, to: OfficeMap, { x, y }: Point, foot: Footprint = to.foot): Point | null {
+  const body = { ...to, foot }
+  const was = from.rooms.find(({ bounds }) => holds(bounds, x, y))
+  const now = was && to.rooms.find(({ id }) => id === was.id)
+  const spots: Point[] = []
+  if (was && now) {
+    const desk = now.anchors[was.anchors.findIndex((anchor) => anchor.x === x && anchor.y === y)]
+    if (desk) spots.push(desk)
+    const { bounds } = now
+    const inside = bounds.x + Math.min(x - was.bounds.x, bounds.w - foot.w)
+    // The second is for somebody in a doorway that moved.
+    spots.push({ x: inside, y }, { x: inside, y: Math.min(y, bounds.y + bounds.h - foot.h) })
+  }
+  const { corridor } = to
+  const along = Math.min(Math.round((x * to.columns) / from.columns), corridor.x + corridor.w - foot.w)
+  spots.push({ x: Math.max(along, corridor.x), y }, { x: Math.max(along, corridor.x), y: corridor.y + corridor.h - foot.h })
+  const spot = spots.find((at) => canStand(body, at.x, at.y))
+  return spot ? { x: spot.x, y: spot.y } : null
+}

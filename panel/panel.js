@@ -15139,6 +15139,24 @@
   }
   var holds = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
   var roomAt = (map, x, y) => map.rooms.find((room) => holds(room.bounds, x, y))?.id;
+  function carry(from, to, { x, y }, foot = to.foot) {
+    const body = { ...to, foot };
+    const was = from.rooms.find(({ bounds }) => holds(bounds, x, y));
+    const now = was && to.rooms.find(({ id }) => id === was.id);
+    const spots = [];
+    if (was && now) {
+      const desk = now.anchors[was.anchors.findIndex((anchor) => anchor.x === x && anchor.y === y)];
+      if (desk) spots.push(desk);
+      const { bounds } = now;
+      const inside = bounds.x + Math.min(x - was.bounds.x, bounds.w - foot.w);
+      spots.push({ x: inside, y }, { x: inside, y: Math.min(y, bounds.y + bounds.h - foot.h) });
+    }
+    const { corridor } = to;
+    const along = Math.min(Math.round(x * to.columns / from.columns), corridor.x + corridor.w - foot.w);
+    spots.push({ x: Math.max(along, corridor.x), y }, { x: Math.max(along, corridor.x), y: corridor.y + corridor.h - foot.h });
+    const spot = spots.find((at) => canStand(body, at.x, at.y));
+    return spot ? { x: spot.x, y: spot.y } : null;
+  }
 
   // src/office/path.ts
   var STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -15604,27 +15622,55 @@
     let begun = false;
     const movedAt = /* @__PURE__ */ new Map();
     const finishedAt = /* @__PURE__ */ new Map();
+    const teamOf = /* @__PURE__ */ new Map();
+    let teams = [];
     let version = 0;
     const homeOf = (team) => `team:${team}`;
     const playerRoom = () => office.shown === null ? "reception" : homeOf(office.shown);
     const say = (text, now) => void (caption = { text, until: now + CAPTION_MS });
+    function roomsNow() {
+      const here = new Set(office.people.map(({ id }) => id));
+      const leaving = new Set(Object.keys(roster).flatMap((id) => here.has(id) ? [] : [teamOf.get(id)]));
+      const kept = teams.filter(({ id }) => leaving.has(id) && !office.teams.some((team) => team.id === id));
+      return [...office.teams, ...kept].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    }
     function rebuild(now) {
-      const busiest = Math.max(1, ...office.teams.map(({ id }) => office.people.filter(({ team }) => team === id).length));
-      const teams = office.teams.map(({ id, name }) => ({ id: `team:${id}`, label: name }));
-      if (teams.length === 0) teams.push({ id: "team:", label: "Free desks" });
-      const width = Math.max(Math.floor(columns), teams.length * (Math.min(busiest, MAX_DESKS) * DESK_PITCH + 1) + 1);
-      const key = JSON.stringify([width, teams]);
+      teams = roomsNow();
+      const specs = teams.length > 0 ? teams.map(({ id, name }) => ({ id: homeOf(id), label: name })) : [{ id: homeOf(""), label: "Free desks" }];
+      const busiest = Math.max(2, ...teams.map(({ id }) => office.people.filter(({ team }) => team === id).length));
+      const width = Math.max(Math.floor(columns), MIN_COLUMNS, specs.length * (Math.min(busiest, MAX_DESKS) * DESK_PITCH + 1) + 1, map?.columns ?? 0);
+      const key = JSON.stringify([width, specs]);
       if (key === mapKey) return;
       mapKey = key;
-      map = buildOffice(width, teams);
-      set = setOf(map);
-      motion = {};
-      player = spawnPlayer(map, playerRoom());
-      cat = spawnCat(map, now, random);
-      if (typeof follow === "object") follow = null;
+      const old = map;
+      const next = buildOffice(width, specs);
+      map = next;
+      set = setOf(next);
+      if (!old) {
+        player = spawnPlayer(next, playerRoom());
+        cat = spawnCat(next, now, random);
+        return;
+      }
+      const seats = {};
+      for (const [id, at] of Object.entries(motion)) {
+        const arriving = at.path.length > 0 && roomAt(old, at.x, at.y) === roster[id]?.room && roster[id]?.room !== "reception";
+        const to = arriving ? null : carry(old, next, at);
+        if (to && !Object.values(seats).some(({ x, y }) => x === to.x && y === to.y)) seats[id] = { ...to, path: [] };
+      }
+      motion = seats;
+      if (player) {
+        const at = carry(old, next, player);
+        const goal = player.path.at(-1);
+        const to = goal && carry(old, next, goal);
+        player = at ? { ...player, ...at, path: to ? findPath(next, at, to) : [] } : spawnPlayer(next, playerRoom());
+      }
+      const paws = cat && carry(old, next, cat, CAT_FOOT);
+      cat = cat && paws ? { ...cat, ...paws, path: [] } : spawnCat(next, now, random);
+      if (follow && typeof follow === "object") follow = { x: follow.x * next.columns / old.columns, y: follow.y };
     }
     function route(person2, now) {
       const home = homeOf(person2.team);
+      teamOf.set(person2.id, person2.team);
       const before = roster[person2.id];
       const base = { id: person2.id, label: person2.name, tier: person2.tier, faded: false };
       if (person2.status === "working") {
@@ -15647,12 +15693,14 @@
       delete roster[id];
       movedAt.delete(id);
       finishedAt.delete(id);
+      teamOf.delete(id);
       if (follow === id) follow = null;
     }
     function direct(now) {
       if (!map) return;
       const here = new Set(office.people.map(({ id }) => id));
       const exit = roomOf(map, "reception").doorStand;
+      let left = false;
       for (const person2 of office.people) route(person2, now);
       for (const agent of Object.values(roster)) {
         if (here.has(agent.id)) {
@@ -15662,8 +15710,13 @@
         const at = motion[agent.id];
         roster[agent.id] = { id: agent.id, label: agent.label, tier: agent.tier, room: "reception", pose: "idle", faded: true };
         motion = walkTo(motion, map, agent.id, exit);
-        if (!at || at.x === exit.x && at.y === exit.y) forget(agent.id);
+        if (at && (at.x !== exit.x || at.y !== exit.y)) continue;
+        forget(agent.id);
+        left = true;
       }
+      motion = seat(motion, map, roster);
+      if (!left) return;
+      rebuild(now);
       motion = seat(motion, map, roster);
     }
     function changed(run) {
