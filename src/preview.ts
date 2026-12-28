@@ -14,6 +14,12 @@ const SCENARIOS: Record<string, Office | null> = {
   busy,
   asleep: { ...busy, people: busy.people.map((person) => (person.status === 'done' ? { ...person, since: Date.now() - 3_600_000 } : person)) },
   crowd: { ...busy, people: Array.from({ length: 6 }, (_, i) => ({ ...first, id: `chat-${i}`, name: `Chat number ${i + 1}` })) },
+  many: {
+    ...busy,
+    teams: Array.from({ length: 7 }, (_, i) => ({ id: `ws-${i}`, name: ['storefront', 'api-server', 'docs', 'mobile-app', 'billing', 'design-system', 'infrastructure'][i]! })),
+    people: Array.from({ length: 8 }, (_, i) => ({ ...busy.people[i % busy.people.length]!, id: `chat-${i}`, chat: null, name: `Chat number ${i + 1}`, team: `ws-${i % 7}`, tool: ['Edit', 'Bash', 'Read', 'WebSearch', 'Edit', 'Agent', 'Edit', 'Bash'][i]! }))
+  },
+  two: { ...busy, teams: busy.teams.filter(({ id }) => id !== first.team), people: busy.people.filter(({ team }) => team !== first.team) },
   quiet: { ...busy, teams: busy.teams.filter(({ id }) => id === busy.shown), people: [] },
   nowhere: { teams: [], people: [], shown: null },
   loading: null

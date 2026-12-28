@@ -4,7 +4,7 @@ import { SPRITES, TILE, type SpriteName } from '../office/art'
 import { viewFor } from '../office/camera'
 import type { SceneFigure, SceneProp, SceneSet } from '../office/scene'
 import type { Facing } from '../office/types'
-import { TICK_MS, type Engine } from './engine'
+import { headOf, TICK_MS, type Engine } from './engine'
 
 const NIGHT_FROM = 20
 const NIGHT_TO = 6
@@ -18,8 +18,9 @@ const HAND_Y = 12
 const SEAT_DROP = 6
 /** The camera covers this share of what is left every 1/60 second. */
 const EASE = 0.25
-/** The largest the whole office is drawn. */
-const MAX_FAR = 0.5
+/** The office leaves at least this share of the panel to the list. */
+const OFFICE_SHARE = 0.62
+const MIN_HEIGHT = 200
 /** A letter of a name plate, and its edges. */
 const PLATE = { letter: 5.42, edges: 8 }
 /** A press that moves less than this is a click. */
@@ -70,7 +71,7 @@ function place(target: HTMLElement, { left, top, w, h }: Partial<Box>): void {
   if (h !== undefined) target.style.height = `${h}px`
 }
 
-export type Stage = { sync(): void; far(on: boolean): void; dispose(): void }
+export type Stage = { sync(): void; closer(on: boolean): void; dispose(): void }
 
 /** `picked` gets a clicked person; `opened` one clicked twice. */
 export function createStage(view: HTMLElement, engine: Engine, { picked, opened, ticked }: { picked: (id: string | null) => void; opened: (id: string) => void; ticked: () => void }): Stage {
@@ -86,7 +87,9 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
   let timer: ReturnType<typeof setInterval> | null = null
   let gone = false
   let zoom = 1
-  let far = false
+  let close = false
+  const panel = view.closest<HTMLElement>('.panel') ?? view
+  const room = () => Math.max(MIN_HEIGHT, Math.round(panel.clientHeight * OFFICE_SHARE))
   let hovered: string | null = null
 
   const tileW = () => TILE.w * zoom
@@ -103,7 +106,7 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
       floor.style.backgroundColor = color
       world.append(floor)
     }
-    for (const { x, y, w, h } of next.walls) world.append(element('office-wall', { left: x, top: y, w, h }))
+    for (const { x, y, w, h, front } of next.walls) world.append(element(front ? 'office-wall is-front' : 'office-wall', { left: x, top: y, w, h }))
     for (const { x, y, w, h } of next.doors) world.append(element('office-door', { left: x, top: y, w, h }))
     for (const { x, y, w, text } of next.signs) {
       const sign = element('office-sign', { left: x, top: y })
@@ -227,10 +230,14 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
   function drawCamera(now: number): boolean {
     const map = engine.map()
     if (!map) return false
-    // From afar all of the office fits, wall to wall.
-    zoom = far ? Math.min(MAX_FAR, view.clientWidth / (map.columns * TILE.w), view.clientHeight / (map.rows * TILE.h)) : 1
+    const fit = engine.zoom()
+    zoom = !close ? fit : fit < 1 ? 1 : 1.5
+    // The view is as tall as the whole office, also while only a part of it is shown larger.
+    const height = `${Math.min(room(), Math.round(map.rows * TILE.h * fit) + headOf(fit))}px`
+    if (view.style.height !== height) view.style.height = height
     world.style.setProperty('--words', String(1 / zoom))
-    const target = viewFor(map, view.clientWidth / tileW(), view.clientHeight / tileH(), engine.focus())
+    const head = headOf(zoom)
+    const target = viewFor(map, view.clientWidth / tileW(), (view.clientHeight - head) / tileH(), engine.focus())
     const to = { x: target.x * tileW(), y: target.y * tileH() }
     const left = camera ? Math.hypot(to.x - camera.x, to.y - camera.y) : 0
     if (!camera || left < 0.5 || reduced.matches || dragging) camera = to
@@ -240,7 +247,7 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
     }
     // A view taller or wider than the office shows it in the middle.
     const spareX = Math.max(0, (view.clientWidth - map.columns * tileW()) / 2)
-    const spareY = Math.max(0, (view.clientHeight - map.rows * tileH()) / 2)
+    const spareY = head + Math.max(0, (view.clientHeight - head - map.rows * tileH()) / 2)
     world.style.transform = `translate(${Math.round(spareX - camera.x)}px, ${Math.round(spareY - camera.y)}px) scale(${zoom})`
     return camera !== to
   }
@@ -341,17 +348,18 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
   view.addEventListener('dblclick', double)
   document.addEventListener('visibilitychange', run)
   const sizes = new ResizeObserver(() => {
-    engine.resize(view.clientWidth / TILE.w, Date.now())
+    engine.resize(view.clientWidth, room(), Date.now())
     request()
   })
   sizes.observe(view)
+  sizes.observe(panel)
   const hourly = setInterval(run, 5 * 60_000)
   run()
 
   return {
     sync: request,
-    far(on) {
-      far = on
+    closer(on) {
+      close = on
       camera = null
       request()
     },

@@ -22,9 +22,9 @@
       "alt": "The Agents Office panel with a selected person at reception and their question in the list below"
     },
     {
-      "path": "media/screenshot-far.png",
-      "caption": "Press Z to see the whole office at once.",
-      "alt": "The whole office drawn small, with a room for each workspace and the shared rooms below"
+      "path": "media/screenshot-many.png",
+      "caption": "The whole office fits the side panel, wide or narrow, however many workspaces are busy.",
+      "alt": "The same office with seven workspaces in a wide and a narrow side panel, with rooms on both sides of a hall"
     }
   ],
   "engines": {

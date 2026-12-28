@@ -1,9 +1,9 @@
 // The living office: who is where, what they are doing, and where everybody walks next. It draws nothing and
 // keeps no clock of its own, so the tests can run it tick by tick.
 import { centreOf } from '../office/camera'
-import { hashOf, LOOKS, TEAM_COLORS } from '../office/art'
+import { hashOf, LOOKS, TEAM_COLORS, TILE } from '../office/art'
 import { besideOf, spawnCat, stepCat, type Cat, type Random } from '../office/cat'
-import { buildOffice, canStand, CAT_FOOT, carry, roomAt, type OfficeMap, type Point } from '../office/map'
+import { buildOffice, canStand, CAT_FOOT, carry, MIN_COLUMNS, roomAt, type OfficeMap, type Point, type TeamSpec } from '../office/map'
 import { assignTarget, enter, roomOf, seat, step, walkTo } from '../office/motion'
 import { findPath } from '../office/path'
 import { jumpRoom, spawnPlayer, stepPlayer, walkPlayer, type Player } from '../office/player'
@@ -17,14 +17,16 @@ export const TICK_MS = 100
 export const DWELL_MS = 4_000
 /** How long somebody who just finished says so at the reception. */
 export const REPORT_MS = 5_000
+/** The signs keep their size on a small office, so those of the first rooms need this much more room, in pixels. */
+export const headOf = (zoom: number) => Math.ceil(Math.max(0, SIGN - TILE.h * zoom))
+const SIGN = 18
 const CAPTION_MS = 5_000
 const MUG_MS = 8_000
 const PURR_MS = 3_000
 /** Rooms grow for this many people; more than that crowd together. */
 const MAX_DESKS = 8
-const MAX_WAITING = 2
-const MAX_ON_BREAK = 3
-const MAX_IN_LAB = 4
+/** How large the office can be drawn. At these sizes a pixel of the art covers whole pixels of a sharp screen, or nearly. */
+const ZOOMS = [1, 0.75, 0.625, 0.5, 0.4] as const
 /** Somebody whose result waits this long falls asleep over it. */
 export const ASLEEP_MS = 30 * 60_000
 
@@ -69,7 +71,9 @@ export type Engine = ReturnType<typeof createEngine>
 
 export function createEngine({ random = Math.random, still = () => false }: { random?: Random; still?: () => boolean } = {}) {
   let office: Office = { teams: [], people: [], shown: null }
-  let columns = 0
+  /** The room there is for the office, in pixels, and how large it is drawn to fit. */
+  let space = { w: 0, h: 0 }
+  let zoom = 1
   let map: OfficeMap | null = null
   let mapKey = ''
   let set: SceneSet | null = null
@@ -92,7 +96,6 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
   const personLook = new Map<string, number>()
   const teamLook = new Map<string, number>()
   const desksOf = new Map<string, number>()
-  let chatsSeen = 0
   let finished = 0
   let teams: Team[] = []
   let version = 0
@@ -109,6 +112,18 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
     return [...office.teams, ...kept].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
   }
 
+  /** The office at the largest size that shows all of it, else at the smallest. */
+  function fitted(specs: readonly TeamSpec[]): { next: OfficeMap; size: number } {
+    for (const size of ZOOMS) {
+      const columns = Math.floor(space.w / TILE.w / size)
+      const last = size === ZOOMS.at(-1)
+      if (columns < MIN_COLUMNS && !last) continue
+      const next = buildOffice(columns, specs)
+      if (next.rows * TILE.h * size + headOf(size) <= space.h || last) return { next, size: space.w > 0 ? Math.min(size, space.w / (next.columns * TILE.w)) : size }
+    }
+    throw new Error('unreachable')
+  }
+
   /** Builds the map again when its rooms or its width changed, and keeps everybody where they were in it. */
   function rebuild(now: number): void {
     teams = roomsNow()
@@ -122,18 +137,15 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
       // Two desks is the smallest room there is. Desks stay, or rooms would move each time a subagent finishes.
       desksOf.set(id, Math.min(MAX_DESKS, Math.max(2, desksOf.get(id) ?? 0, office.people.filter(({ team }) => team === id).length)))
     }
-    // Without any workspace the top row would be one thick wall.
-    const specs = teams.length > 0 ? teams.map(({ id, name }) => ({ id: homeOf(id), label: name, desks: desksOf.get(id)!, look: teamLook.get(id)! })) : [{ id: homeOf(''), label: 'Free desks', desks: 4, look: 0 }]
-    chatsSeen = Math.max(chatsSeen, office.people.filter(({ chat }) => !chat).length)
-    const places = { reception: Math.min(MAX_WAITING, chatsSeen), kitchen: Math.min(MAX_ON_BREAK, chatsSeen), lab: Math.min(MAX_IN_LAB, chatsSeen) }
-    // It never gets narrower again, for the same reason.
-    const width = Math.max(Math.floor(columns), map?.columns ?? 0)
-    const key = JSON.stringify([width, specs, places])
+    // Without any workspace there are still desks.
+    const specs: TeamSpec[] = teams.length > 0 ? teams.map(({ id, name }) => ({ id: homeOf(id), label: name, desks: desksOf.get(id)!, look: teamLook.get(id)! })) : [{ id: homeOf(''), label: 'Free desks', desks: 4, look: 0 }]
+    const { next, size } = fitted(specs)
+    zoom = size
+    const key = JSON.stringify([next.columns, specs])
     if (key === mapKey) return
     const old = map
-    const next = buildOffice(width, specs, places)
     map = next
-    mapKey = JSON.stringify([next.columns, specs, places])
+    mapKey = key
     set = setOf(next)
     if (!old) {
       player = spawnPlayer(next, playerRoom())
@@ -156,7 +168,7 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
     }
     const paws = cat && carry(old, next, cat, CAT_FOOT)
     cat = cat && paws ? { ...cat, ...paws, path: [] } : spawnCat(next, now, random)
-    if (follow && typeof follow === 'object') follow = { x: (follow.x * next.columns) / old.columns, y: follow.y }
+    if (follow && typeof follow === 'object') follow = { x: (follow.x * next.columns) / old.columns, y: (follow.y * next.rows) / old.rows }
   }
 
   /** Where somebody belongs now, and how they look there. */
@@ -259,9 +271,10 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
       })
     },
 
-    /** The view's width in tiles; the office is never narrower than that. */
-    resize(width: number, now: number): void {
-      columns = width
+    /** The pixels there are for the office. It is as wide as that, and as tall as its rooms need. */
+    resize(w: number, h: number, now: number): void {
+      if (w === space.w && h === space.h) return
+      space = { w, h }
       if (begun)
         changed(() => {
           rebuild(now)
@@ -363,7 +376,9 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
     figures(now: number): SceneFigure[] {
       return map && set ? figuresOf({ map, props: set.props, roster, motion, player, cat, purring: purring > now, selected, now }) : []
     },
-    map: () => map
+    map: () => map,
+    /** How large the office is drawn to show all of it. */
+    zoom: () => zoom
   }
   return engine
 }

@@ -9,7 +9,7 @@ import type { Facing, Motion, OfficeAgent, Roster, RoomKind } from './types'
 export type SceneProp = { sprite: SpriteName; x: number; y: number; layer: SpriteLayer }
 export type SceneBox = Rect & { color: string }
 /** The parts that only change with the map. */
-export type SceneSet = { w: number; h: number; floors: SceneBox[]; walls: Rect[]; doors: Rect[]; signs: { x: number; y: number; w: number; text: string }[]; props: SceneProp[] }
+export type SceneSet = { w: number; h: number; floors: SceneBox[]; walls: (Rect & { front: boolean })[]; doors: Rect[]; signs: { x: number; y: number; w: number; text: string }[]; props: SceneProp[] }
 /** Somebody drawn: x is their centre and y their foot line; `depth` orders them with the furniture. */
 export type SceneFigure = {
   key: string
@@ -35,31 +35,35 @@ export type SceneFigure = {
 
 const px = (r: Rect): Rect => ({ x: r.x * TILE.w, y: r.y * TILE.h, w: r.w * TILE.w, h: r.h * TILE.h })
 
-/** Runs of one kind of tile, a row at a time. */
-function runs(map: OfficeMap, kind: string): Rect[] {
-  const out: Rect[] = []
-  map.tiles.forEach((row, y) => {
-    let from = -1
-    for (let x = 0; x <= row.length; x++) {
-      if (row[x] === kind && from < 0) from = x
-      if (row[x] !== kind && from >= 0) {
-        out.push(px({ x: from, y, w: x - from, h: 1 }))
-        from = -1
-      }
+/** The walls, a row at a time. One with no wall below it shows its front. */
+function wallsOf(map: OfficeMap): SceneSet['walls'] {
+  const out: SceneSet['walls'] = []
+  const kindAt = (x: number, y: number) => (map.tiles[y]?.[x] !== 'wall' ? null : map.tiles[y + 1]?.[x] === 'wall' ? 'top' : 'front')
+  for (let y = 0; y < map.rows; y++) {
+    let from = 0
+    for (let x = 1; x <= map.columns; x++) {
+      const kind = kindAt(from, y)
+      if (kindAt(x, y) === kind && x < map.columns) continue
+      if (kind) out.push({ ...px({ x: from, y, w: x - from, h: 1 }), front: kind === 'front' })
+      from = x
     }
-  })
+  }
   return out
 }
 
-// A shared room's furniture: the sprite, then its centre and foot line as fractions of the room. A back row stands
-// behind a front row, and every sprite fits the narrowest room.
+// A shared room's furniture when its door is at the right: the sprite, then its centre and foot line as fractions of
+// the room. With a door at the left it is mirrored. A back row stands behind a front row, and all of it fits the
+// narrowest room.
 const FURNITURE: Readonly<Record<Exclude<RoomKind, 'team'>, readonly (readonly [SpriteName, number, number])[]>> = {
-  reception: [['reception-desk', 0.4, 0.95], ['plant-tall', 0.85, 1], ['wall-clock', 0.66, 0]],
-  conference: [['whiteboard', 0.5, 0.48], ['conference-table', 0.55, 0.97], ['plant-small', 0.14, 1]],
-  kitchen: [['fridge', 0.2, 0.62], ['kitchen-counter', 0.64, 0.62], ['coffee-machine', 0.3, 1], ['water-cooler', 0.87, 1]],
-  lab: [['server-rack', 0.18, 0.7], ['server-rack', 0.4, 0.7], ['desk-monitor', 0.35, 1], ['printer', 0.8, 1], ['wall-clock', 0.72, 0]],
+  reception: [['reception-desk', 0.3, 0.52], ['sofa', 0.27, 1], ['plant-tall', 0.64, 0.55]],
+  conference: [['whiteboard', 0.4, 0.5], ['conference-table', 0.4, 0.97], ['plant-small', 0.1, 1]],
+  kitchen: [['fridge', 0.14, 0.64], ['kitchen-counter', 0.52, 0.6], ['coffee-machine', 0.2, 1], ['water-cooler', 0.86, 0.66]],
+  lab: [['server-rack', 0.13, 0.62], ['server-rack', 0.39, 0.62], ['printer', 0.68, 0.6]],
   booths: [['wall-clock', 0.5, 0]]
 }
+
+/** A reception as wide as the office leaves the middle free, where people come in from the hall. */
+const LOBBY: (typeof FURNITURE)['reception'] = [['plant-tall', 0.05, 1], ['sofa', 0.2, 1], ['reception-desk', 0.78, 0.75], ['plant-tall', 0.95, 1]]
 
 /** What fills a team room next to its desks, one every `DECOR_PITCH` tiles. */
 const DECOR: readonly SpriteName[] = ['whiteboard', 'plant-tall', 'armchair', 'printer', 'plant-small', 'water-cooler']
@@ -83,43 +87,32 @@ export function propsOf(map: OfficeMap): SceneProp[] {
       }
     }
     if (room.kind === 'team') {
-      const free = room.anchors.at(-1)!.x + SEAT_W + 1
-      const count = Math.floor((room.bounds.x + room.bounds.w - free) / DECOR_PITCH)
+      const { x, w } = room.bounds
+      const [from, to] = [Math.min(...room.anchors.map((at) => at.x)), Math.max(...room.anchors.map((at) => at.x)) + SEAT_W + 1]
+      const [free, end] = room.doorSide === 'left' ? [x, from] : [to, x + w]
+      const count = Math.floor((end - free) / DECOR_PITCH)
       // Every room starts at another piece, so they do not all look furnished by the same person.
-      for (let i = 0; i < count; i++) add(DECOR[(i + room.look) % DECOR.length]!, (free + DECOR_PITCH * (i + 0.5)) * TILE.w, box.y + box.h * 0.5)
-    } else for (const [sprite, fx, fy] of FURNITURE[room.kind]) add(sprite, box.x + box.w * fx, box.y + box.h * fy)
+      for (let i = 0; i < count; i++) add(DECOR[(i + room.look) % DECOR.length]!, (free + ((end - free) * (i + 0.5)) / count) * TILE.w, box.y + 3 * TILE.h)
+    } else for (const [sprite, fx, fy] of room.doorSide === 'top' ? LOBBY : FURNITURE[room.kind]) add(sprite, box.x + box.w * (room.doorSide === 'left' ? 1 - fx : fx), box.y + box.h * fy)
   }
   const c = px(map.corridor)
-  const floor = c.y + c.h - 2
-  add('plant-small', c.x + 24, floor)
-  add('plant-small', c.x + c.w - 24, floor)
-  // Between the doors of the team rooms, where the player comes in.
-  const doors = map.rooms.filter(({ kind }) => kind === 'team').map(({ doorStand }) => (doorStand.x + map.foot.w / 2) * TILE.w)
-  const clear = (x: number) => {
-    const free = (at: number) => at > c.x + 80 && at < c.x + c.w - 80 && doors.every((door) => Math.abs(door - at) >= 72)
-    for (let off = 0; off < c.w; off += TILE.w) for (const at of [x - off, x + off]) if (free(at)) return at
-    return x
-  }
-  add('sofa', clear(c.x + c.w * 0.25), floor)
-  add('water-cooler', clear(c.x + c.w * 0.75), floor)
-  add('wall-clock', c.x + c.w * 0.4, c.y)
-  add('wall-clock', c.x + c.w * 0.6, c.y)
+  add('wall-clock', c.x + c.w / 2, c.y - TILE.h)
   return props
 }
 
 function teamFloor(room: Room): SceneBox[] {
   const { floor, rug } = TEAM_COLORS[room.look % TEAM_COLORS.length]!
-  const [first, last] = [room.anchors[0]!, room.anchors.at(-1)!]
-  const under = px({ x: first.x, y: room.bounds.y + 3, w: last.x + SEAT_W - first.x, h: 4 })
+  const xs = room.anchors.map(({ x }) => x)
+  const under = px({ x: Math.min(...xs), y: room.bounds.y + 2, w: Math.max(...xs) + SEAT_W - Math.min(...xs), h: room.bounds.h - 2 })
   return [{ ...px(room.bounds), color: floor }, { ...under, h: under.h - 6, color: rug }]
 }
 
 export const setOf = (map: OfficeMap): SceneSet => ({
   w: map.columns * TILE.w,
   h: map.rows * TILE.h,
-  floors: [{ ...px(map.corridor), color: FLOORS.corridor }, ...map.rooms.flatMap((room) => (room.kind === 'team' ? teamFloor(room) : [{ ...px(room.bounds), color: FLOORS[room.kind] }]))],
-  walls: runs(map, 'wall'),
-  doors: runs(map, 'door'),
+  floors: [{ ...px(map.corridor), color: FLOORS.corridor }, { ...px({ ...map.corridor, x: map.corridor.x + 1, w: map.corridor.w - 2 }), color: FLOORS.runner }, ...map.rooms.flatMap((room) => (room.kind === 'team' ? teamFloor(room) : [{ ...px(room.bounds), color: FLOORS[room.kind] }]))],
+  walls: wallsOf(map),
+  doors: map.rooms.map(({ door }) => px(door)),
   signs: map.rooms.map((room) => ({ x: room.bounds.x * TILE.w + 4, y: room.bounds.y * TILE.h - 15, w: room.bounds.w * TILE.w - 8, text: room.name })),
   props: propsOf(map)
 })

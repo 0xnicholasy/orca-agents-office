@@ -11,11 +11,11 @@ export type State = {
   /** Why a chat did not open. */
   refused: string | null
   caption: string | null
-  /** The whole office at half size. */
-  far: boolean
+  /** Part of the office, drawn larger. */
+  close: boolean
 }
 
-export const store = createStore<State>({ office: null, problem: null, selected: null, refused: null, caption: null, far: false })
+export const store = createStore<State>({ office: null, problem: null, selected: null, refused: null, caption: null, close: false })
 export const engine = createEngine({ still: () => matchMedia('(prefers-reduced-motion: reduce)').matches })
 
 const POLL_MS = 2_000

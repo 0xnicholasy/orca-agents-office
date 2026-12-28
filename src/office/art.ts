@@ -70,8 +70,9 @@ export const TILE = { w: 8, h: 17 } as const
  */
 export const SEAT = { deskFootY: 34, lift: 12 } as const
 
-export const FLOORS: Readonly<Record<RoomKind | 'corridor', string>> = {
+export const FLOORS: Readonly<Record<RoomKind | 'corridor' | 'runner', string>> = {
   corridor: '#2b303b',
+  runner: '#3d3442',
   team: '#2b303b',
   reception: '#3a3430',
   conference: '#2b3a3a',

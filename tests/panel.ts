@@ -9,13 +9,15 @@ import { mountPanel } from '../src/ui/panel-harness.ts'
 
 // The engine's own imports have no file endings, so Node cannot load it unbundled.
 const { outputFiles } = await build({
-  stdin: { contents: "export * from './src/panel/engine'; export { roomAt, canStand } from './src/office/map'; export { officeOf } from './src/people'; export { NOW, PLACES, WORKTREES } from './src/fixtures'", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export * from './src/panel/engine'; export { roomAt, canStand } from './src/office/map'; export { findPath } from './src/office/path'; export { TILE } from './src/office/art'; export { officeOf } from './src/people'; export { NOW, PLACES, WORKTREES } from './src/fixtures'", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true,
   format: 'esm',
   write: false
 })
-const { createEngine, placeFor, REPORT_MS, DWELL_MS, TICK_MS, roomAt, canStand, officeOf, NOW, PLACES, WORKTREES } = (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]!.contents).toString('base64')}`)) as typeof import('../src/panel/engine.ts') &
+const { createEngine, headOf, findPath, TILE, placeFor, REPORT_MS, DWELL_MS, TICK_MS, roomAt, canStand, officeOf, NOW, PLACES, WORKTREES } = (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]!.contents).toString('base64')}`)) as typeof import('../src/panel/engine.ts') &
   Pick<typeof import('../src/office/map.ts'), 'roomAt' | 'canStand'> &
+  Pick<typeof import('../src/office/path.ts'), 'findPath'> &
+  Pick<typeof import('../src/office/art.ts'), 'TILE'> &
   Pick<typeof import('../src/people.ts'), 'officeOf'> &
   typeof import('../src/fixtures.ts')
 
@@ -27,7 +29,7 @@ const office = (...people: Person[]): Office => ({ teams: [{ id: 't', name: 'tea
 function run(first: Office) {
   const engine = createEngine({ random: () => 0.5 })
   let now = 1_000_000
-  engine.resize(40, now)
+  engine.resize(420, 600, now)
   engine.update(first, now)
   const view = {
     engine,
@@ -111,6 +113,27 @@ test('the last person of a workspace walks out before its room goes', () => {
   assert.equal(view.roomOf('a'), 'team:t')
 })
 
+test('all of the office fits a side panel, and every room can be reached', () => {
+  for (const [width, height] of [[300, 430], [340, 500], [422, 590], [600, 590]] as const) {
+    for (const count of [0, 1, 2, 3, 7, 9]) {
+      const engine = createEngine({ random: () => 0.5, still: () => true })
+      const teams = Array.from({ length: count }, (_, i) => ({ id: `t${i}`, name: `team ${i}` }))
+      // The second workspace is busy enough for more than one row of desks.
+      const people = teams.flatMap(({ id }, i) => Array.from({ length: i === 1 ? 5 : 1 }, (_, n) => person(`${id}-${n}`, { team: id })))
+      engine.resize(width, height, 0)
+      engine.update({ teams, people, shown: null }, 0)
+      const map = engine.map()!
+      const size = `${width}x${height} with ${count} workspaces`
+      assert.ok(map.columns * TILE.w * engine.zoom() <= width + 0.01, size)
+      assert.ok(map.columns * TILE.w * engine.zoom() > width - TILE.w, size)
+      // More than that in a small panel is cut off at the bottom, and the view follows you.
+      if (count <= 7) assert.ok(map.rows * TILE.h * engine.zoom() + headOf(engine.zoom()) <= height, size)
+      const from = map.rooms.find(({ id }) => id === 'reception')!.doorStand
+      for (const room of map.rooms) for (const to of [room.doorStand, ...room.anchors]) assert.ok((to.x === from.x && to.y === from.y) || findPath(map, from, to).length > 0, `${size}: ${room.id}`)
+    }
+  }
+})
+
 test('one more subagent leaves the office as it is', () => {
   const view = run(office(person('a')))
   const map = view.engine.map()
@@ -145,7 +168,7 @@ test('the player walks, is stopped by walls and visits every room', () => {
 test('nothing changes in an office where nobody moves', () => {
   const view = run(office(person('a')))
   const engine = createEngine({ random: () => 0.5, still: () => true })
-  engine.resize(40, 0)
+  engine.resize(420, 600, 0)
   engine.update(office(person('a')), 0)
   engine.tick(100)
   const version = engine.version()

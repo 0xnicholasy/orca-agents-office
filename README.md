@@ -20,6 +20,7 @@ Every workspace with a running chat gets its own room. Chats and their subagents
 
 A finished chat leaves a minute after it finished if you have read it. An unread one stays for up to a day.
 
+The office fits your side panel: rooms lie on both sides of a hall, and it is drawn smaller when there are more of them.
 Each workspace has its own rug, and its room grows with the number of people in it. Point at somebody to see their
 name. Name plates of subagents are colored by model. A chat's own plate is grey, because
 Orca does not say which model it runs on.
@@ -38,8 +39,7 @@ Orca does not say which model it runs on.
 - `W` `A` `S` `D` or the arrow keys walk. Clicking the floor walks there. `[` and `]` go to the next room.
 - `E` uses what is next to you: a person, the cat, the coffee machine, the sofa, the water cooler, the whiteboard or
   the servers.
-- `Z`, or the button in the corner, shows the whole office at once.
-- Drag to look around.
+- `Z`, or the button under the office, shows a part of it larger. Drag to look around there.
 
 With reduced motion on, people appear where they are going instead of walking.
 

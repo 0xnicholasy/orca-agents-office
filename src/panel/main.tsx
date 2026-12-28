@@ -18,7 +18,7 @@ import './office.css'
 const KEYS: Record<string, Facing> = { KeyW: 'up', ArrowUp: 'up', KeyA: 'left', ArrowLeft: 'left', KeyS: 'down', ArrowDown: 'down', KeyD: 'right', ArrowRight: 'right' }
 
 function OfficeView({ office }: { office: Office }) {
-  const { caption, far, selected } = useStore(store)
+  const { caption, close, selected } = useStore(store)
   const view = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage | null>(null)
   const down = useRef<Facing[]>([])
@@ -29,7 +29,7 @@ function OfficeView({ office }: { office: Office }) {
   }, [])
   useEffect(() => stage.current?.sync(), [office, selected])
 
-  useEffect(() => stage.current?.far(far), [far])
+  useEffect(() => stage.current?.closer(close), [close])
 
   const hold = (keys: Facing[]) => {
     down.current = keys
@@ -41,7 +41,7 @@ function OfficeView({ office }: { office: Office }) {
     if (direction) {
       if (!event.repeat) hold([...down.current.filter((key) => key !== direction), direction])
     } else if (event.key === ']' || event.key === '[') engine.jump(event.key === ']' ? 1 : -1)
-    else if (event.code === 'KeyZ') store.set({ far: !far })
+    else if (event.code === 'KeyZ') store.set({ close: !close })
     else if (event.code === 'KeyE' || event.key === 'Enter') {
       if (event.repeat) return
       const person = engine.use(Date.now())
@@ -57,7 +57,7 @@ function OfficeView({ office }: { office: Office }) {
       {/* The list below says the same in words. */}
       <div
         ref={view}
-        className={far ? 'office-view is-far' : 'office-view'}
+        className="office-view"
         tabIndex={0}
         role="application"
         aria-label={`Office. ${summaryOf(office.people)}. Walk with the arrow keys, press E to use what is next to you.`}
@@ -72,7 +72,7 @@ function OfficeView({ office }: { office: Office }) {
         <p className="office-caption">
           {caption ? <span className="is-news">{caption}</span> : <span className="is-keys">Click to walk, E to use things, Z to zoom</span>}
         </p>
-        <IconButton icon={far ? LuZoomIn : LuZoomOut} label={far ? 'Look closer' : 'See the whole office'} onClick={() => store.set({ far: !far })} />
+        <IconButton icon={close ? LuZoomOut : LuZoomIn} label={close ? 'See the whole office' : 'Look closer'} onClick={() => store.set({ close: !close })} />
       </div>
     </div>
   )

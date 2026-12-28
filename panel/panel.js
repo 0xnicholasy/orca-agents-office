@@ -15138,6 +15138,7 @@
   var SEAT = { deskFootY: 34, lift: 12 };
   var FLOORS = {
     corridor: "#2b303b",
+    runner: "#3d3442",
     team: "#2b303b",
     reception: "#3a3430",
     conference: "#2b3a3a",
@@ -15165,77 +15166,84 @@
   var FOOT = { w: 5, h: 5 };
   var CAT_FOOT = { w: 3, h: 2 };
   var SEAT_W = 8;
-  var BAND_ROWS = 7;
-  var CORRIDOR_ROWS = 5;
-  var ROWS = BAND_ROWS * 2 + CORRIDOR_ROWS + 4;
+  var ROOM_ROWS = 6;
+  var HALL_WIDTH = 7;
   var DESK_PITCH = 9;
   var SHARED_PITCH = 6;
-  var TEAM_MIN_WIDTH = 17;
-  var SHARED_MIN_WIDTH = 13;
+  var ROOM_WIDTH = DESK_PITCH * 2 - 1;
+  var MIN_COLUMNS = ROOM_WIDTH * 2 + HALL_WIDTH + 4;
   var SHARED = [
-    { id: "reception", name: "Reception" },
     { id: "conference", name: "Conference" },
     { id: "kitchen", name: "Kitchen" },
     { id: "lab", name: "Test Lab" },
-    { id: "booths", name: "Booths" }
+    { id: "booths", name: "Booths" },
+    { id: "reception", name: "Reception" }
   ];
-  var shares = (needs, total) => {
-    const spare = total - sum(needs);
-    const base = Math.floor(spare / needs.length);
-    return needs.map((need, i) => need + base + (i === 0 ? spare - base * needs.length : 0));
-  };
-  var sum = (values) => values.reduce((all, value) => all + value, 0);
-  var teamWidth = ({ desks }) => Math.max(TEAM_MIN_WIDTH, desks * DESK_PITCH - 1);
-  var sharedWidth = (places) => Math.max(SHARED_MIN_WIDTH, (places + 1) * SHARED_PITCH + 1);
-  function makeRoom(spec, x, width, top, doorBelow) {
-    const span = spec.kind === "team" ? SEAT_W : FOOT.w;
-    const pitch = spec.kind === "team" ? DESK_PITCH : SHARED_PITCH;
-    const gap2 = pitch - span;
-    const fits = Math.max(1, Math.floor((width + gap2) / pitch));
-    const count2 = spec.kind === "team" ? Math.min(fits, spec.desks) : fits;
-    const spare = width - (pitch * count2 - gap2);
-    const offset = spec.kind === "team" ? Math.min(2, Math.floor(spare / 2)) : Math.floor(spare / 2);
-    const all = Array.from({ length: count2 }, (_, i) => ({ x: x + offset + pitch * i, y: top + 2 }));
-    const doorW = Math.max(FOOT.w, Math.min(FOOT.w * 2, width - 4));
-    const stand = doorBelow ? { x: x + Math.floor((width - FOOT.w) / 2), y: top + BAND_ROWS - FOOT.h } : { x: x + width - FOOT.w, y: top };
-    const doorX = doorBelow ? stand.x - Math.floor((doorW - FOOT.w) / 2) : stand.x + FOOT.w - doorW;
-    return {
-      id: spec.id,
-      name: spec.name,
-      kind: spec.kind,
-      look: spec.look,
-      bounds: { x, y: top, w: width, h: BAND_ROWS },
-      door: Array.from({ length: doorW }, (_, i) => ({ x: doorX + i, y: doorBelow ? top + BAND_ROWS : top - 1 })),
-      doorStand: stand,
-      // Nobody works in a bottom room's doorway.
-      anchors: doorBelow ? all : all.filter((a) => Math.abs(a.x - stand.x) >= FOOT.w || Math.abs(a.y - stand.y) >= FOOT.h)
-    };
-  }
-  function buildOffice(columns, teams, places = {}) {
-    const teamNeeds = teams.map(teamWidth);
-    const sharedNeeds = SHARED.map(({ id }) => sharedWidth(places[id] ?? 1));
-    const width = Math.max(Math.floor(columns), ...[teamNeeds, sharedNeeds].map((needs) => sum(needs) + needs.length + 1));
-    const corridor = { x: 1, y: BAND_ROWS + 2, w: width - 2, h: CORRIDOR_ROWS };
-    const rooms = [];
-    const row = (specs, needs, top, doorBelow) => {
-      let x = 1;
-      shares(needs, width - specs.length - 1).forEach((w, i) => {
-        rooms.push(makeRoom(specs[i], x, w, top, doorBelow));
-        x += w + 1;
-      });
-    };
-    if (teams.length > 0) row(teams.map(({ id, label, desks, look }) => ({ id, name: label, kind: "team", desks, look })), teamNeeds, 1, true);
-    row(SHARED.map((spec) => ({ ...spec, kind: spec.id, desks: 0, look: 0 })), sharedNeeds, corridor.y + corridor.h + 1, false);
-    const tiles = Array.from({ length: ROWS }, () => Array(width).fill("wall"));
-    const fill = (r) => {
-      for (let y = r.y; y < r.y + r.h; y++) tiles[y].fill("floor", r.x, r.x + r.w);
-    };
-    fill(corridor);
-    for (const room of rooms) {
-      fill(room.bounds);
-      for (const p of room.door) tiles[p.y][p.x] = "door";
+  var desksAcross = (width) => Math.max(1, Math.floor((width + 1) / DESK_PITCH));
+  var rowsFor = ({ kind, desks }, width) => kind === "team" ? (ROOM_ROWS + 1) * Math.max(1, Math.ceil(desks / desksAcross(width))) - 1 : ROOM_ROWS;
+  function makeRoom({ desks, ...spec }, bounds, doorSide, hall) {
+    const { x, y, w } = bounds;
+    const doorStand = doorSide === "top" ? { x: hall.x + Math.floor((hall.w - FOOT.w) / 2), y } : { x: doorSide === "left" ? x : x + w - FOOT.w, y: y + 1 };
+    const door = doorSide === "top" ? { x: hall.x, y: y - 1, w: hall.w, h: 1 } : { x: doorSide === "left" ? x - 1 : x + w, y: y + 1, w: 1, h: FOOT.h };
+    let anchors;
+    if (spec.kind === "team") {
+      const across = Math.min(desks, desksAcross(w));
+      const spare = w - (DESK_PITCH * across - 1);
+      const inset = Math.min(1, spare);
+      const from = x + (doorSide === "left" ? spare - inset : inset);
+      anchors = Array.from({ length: desks }, (_, i) => ({ x: from + DESK_PITCH * (i % across), y: y + 1 + (ROOM_ROWS + 1) * Math.floor(i / across) }));
+    } else {
+      const count2 = Math.floor((w + 1) / SHARED_PITCH);
+      const from = x + Math.floor((w - (SHARED_PITCH * count2 - 1)) / 2);
+      const away = (at) => Math.abs(at.x - doorStand.x);
+      anchors = Array.from({ length: count2 }, (_, i) => ({ x: from + SHARED_PITCH * i, y: y + 1 })).filter((at) => away(at) >= FOOT.w);
+      anchors.sort((a, b) => spec.kind === "reception" || spec.kind === "kitchen" ? away(a) - away(b) : away(b) - away(a));
     }
-    return { columns: width, rows: ROWS, tiles, rooms, corridor, foot: FOOT };
+    return { ...spec, bounds, door, doorSide, doorStand, anchors };
+  }
+  function buildOffice(columns, teams) {
+    const width = Math.max(Math.floor(columns), MIN_COLUMNS);
+    const side = Math.floor((width - HALL_WIDTH - 4) / 2);
+    const hall = { x: side + 2, w: width - side * 2 - 4 };
+    const specs = [
+      ...teams.map(({ id, label, desks, look }) => ({ id, name: label, kind: "team", desks, look })),
+      ...SHARED.map((spec) => ({ ...spec, kind: spec.id, desks: 0, look: 0 }))
+    ];
+    const sides = [
+      { x: 1, doorSide: "right" },
+      { x: hall.x + hall.w + 1, doorSide: "left" }
+    ];
+    const ends = [1, 1];
+    const rooms = [];
+    let hallEnd = 0;
+    for (const spec of specs) {
+      const at = ends[0] <= ends[1] ? 0 : 1;
+      const y = ends[at];
+      if (spec.kind === "reception") {
+        hallEnd = Math.max(...ends) - 1;
+        if (ends[0] === ends[1]) {
+          rooms.push(makeRoom(spec, { x: 1, y, w: width - 2, h: ROOM_ROWS }, "top", hall));
+          ends.fill(y + ROOM_ROWS + 1);
+          break;
+        }
+      }
+      const { x, doorSide } = sides[at];
+      const h = spec.kind === "reception" ? Math.max(ROOM_ROWS, hallEnd - y) : rowsFor(spec, side);
+      rooms.push(makeRoom(spec, { x, y, w: side, h }, doorSide, hall));
+      ends[at] = y + h + 1;
+    }
+    const rows = ends[0];
+    const corridor = { ...hall, y: 1, h: hallEnd - 1 };
+    const tiles = Array.from({ length: rows }, () => Array(width).fill("wall"));
+    const fill = (r, kind) => {
+      for (let row = r.y; row < r.y + r.h; row++) tiles[row].fill(kind, r.x, r.x + r.w);
+    };
+    fill(corridor, "floor");
+    for (const room of rooms) {
+      fill(room.bounds, "floor");
+      fill(room.door, "door");
+    }
+    return { columns: width, rows, tiles, rooms, corridor, foot: FOOT };
   }
   function canStand(map, x, y) {
     for (let dy = 0; dy < map.foot.h; dy++) {
@@ -15250,19 +15258,17 @@
   var roomAt = (map, x, y) => map.rooms.find((room) => holds(room.bounds, x, y))?.id;
   function carry(from, to, { x, y }, foot = to.foot) {
     const body = { ...to, foot };
+    const spots = [];
+    const within = (was2, now2) => ({ x: now2.x + Math.max(0, Math.min(x - was2.x, now2.w - foot.w)), y: now2.y + Math.max(0, Math.min(y - was2.y, now2.h - foot.h)) });
     const was = from.rooms.find(({ bounds }) => holds(bounds, x, y));
     const now = was && to.rooms.find(({ id }) => id === was.id);
-    const spots = [];
     if (was && now) {
       const desk = now.anchors[was.anchors.findIndex((anchor) => anchor.x === x && anchor.y === y)];
       if (desk) spots.push(desk);
-      const { bounds } = now;
-      const inside = bounds.x + Math.min(x - was.bounds.x, bounds.w - foot.w);
-      spots.push({ x: inside, y }, { x: inside, y: Math.min(y, bounds.y + bounds.h - foot.h) });
+      spots.push(within(was.bounds, now.bounds));
     }
     const { corridor } = to;
-    const along = Math.min(Math.round(x * to.columns / from.columns), corridor.x + corridor.w - foot.w);
-    spots.push({ x: Math.max(along, corridor.x), y }, { x: Math.max(along, corridor.x), y: corridor.y + corridor.h - foot.h });
+    spots.push(within({ ...from.corridor, y: y - Math.round((y - from.corridor.y) * corridor.h / from.corridor.h) }, corridor));
     const spot = spots.find((at) => canStand(body, at.x, at.y));
     return spot ? { x: spot.x, y: spot.y } : null;
   }
@@ -15394,7 +15400,7 @@
   function spawnPlayer(map, room) {
     const own = map.rooms.find(({ id }) => id === room) ?? map.rooms.find(({ id }) => id === "reception");
     if (!own) return null;
-    const at = own.kind === "team" ? { x: own.doorStand.x, y: map.corridor.y } : own.doorStand;
+    const at = own.kind === "team" ? { x: map.corridor.x + 1, y: own.doorStand.y } : own.doorStand;
     return { ...at, facing: "down", path: [] };
   }
   function stepPlayer(player, map, held, room) {
@@ -15439,27 +15445,28 @@
 
   // src/office/scene.ts
   var px = (r) => ({ x: r.x * TILE.w, y: r.y * TILE.h, w: r.w * TILE.w, h: r.h * TILE.h });
-  function runs(map, kind) {
+  function wallsOf(map) {
     const out = [];
-    map.tiles.forEach((row, y) => {
-      let from = -1;
-      for (let x = 0; x <= row.length; x++) {
-        if (row[x] === kind && from < 0) from = x;
-        if (row[x] !== kind && from >= 0) {
-          out.push(px({ x: from, y, w: x - from, h: 1 }));
-          from = -1;
-        }
+    const kindAt = (x, y) => map.tiles[y]?.[x] !== "wall" ? null : map.tiles[y + 1]?.[x] === "wall" ? "top" : "front";
+    for (let y = 0; y < map.rows; y++) {
+      let from = 0;
+      for (let x = 1; x <= map.columns; x++) {
+        const kind = kindAt(from, y);
+        if (kindAt(x, y) === kind && x < map.columns) continue;
+        if (kind) out.push({ ...px({ x: from, y, w: x - from, h: 1 }), front: kind === "front" });
+        from = x;
       }
-    });
+    }
     return out;
   }
   var FURNITURE = {
-    reception: [["reception-desk", 0.4, 0.95], ["plant-tall", 0.85, 1], ["wall-clock", 0.66, 0]],
-    conference: [["whiteboard", 0.5, 0.48], ["conference-table", 0.55, 0.97], ["plant-small", 0.14, 1]],
-    kitchen: [["fridge", 0.2, 0.62], ["kitchen-counter", 0.64, 0.62], ["coffee-machine", 0.3, 1], ["water-cooler", 0.87, 1]],
-    lab: [["server-rack", 0.18, 0.7], ["server-rack", 0.4, 0.7], ["desk-monitor", 0.35, 1], ["printer", 0.8, 1], ["wall-clock", 0.72, 0]],
+    reception: [["reception-desk", 0.3, 0.52], ["sofa", 0.27, 1], ["plant-tall", 0.64, 0.55]],
+    conference: [["whiteboard", 0.4, 0.5], ["conference-table", 0.4, 0.97], ["plant-small", 0.1, 1]],
+    kitchen: [["fridge", 0.14, 0.64], ["kitchen-counter", 0.52, 0.6], ["coffee-machine", 0.2, 1], ["water-cooler", 0.86, 0.66]],
+    lab: [["server-rack", 0.13, 0.62], ["server-rack", 0.39, 0.62], ["printer", 0.68, 0.6]],
     booths: [["wall-clock", 0.5, 0]]
   };
+  var LOBBY = [["plant-tall", 0.05, 1], ["sofa", 0.2, 1], ["reception-desk", 0.78, 0.75], ["plant-tall", 0.95, 1]];
   var DECOR = ["whiteboard", "plant-tall", "armchair", "printer", "plant-small", "water-cooler"];
   var DECOR_PITCH = 8;
   function propsOf(map) {
@@ -15480,39 +15487,29 @@
         }
       }
       if (room.kind === "team") {
-        const free = room.anchors.at(-1).x + SEAT_W + 1;
-        const count2 = Math.floor((room.bounds.x + room.bounds.w - free) / DECOR_PITCH);
-        for (let i = 0; i < count2; i++) add(DECOR[(i + room.look) % DECOR.length], (free + DECOR_PITCH * (i + 0.5)) * TILE.w, box.y + box.h * 0.5);
-      } else for (const [sprite, fx, fy] of FURNITURE[room.kind]) add(sprite, box.x + box.w * fx, box.y + box.h * fy);
+        const { x, w } = room.bounds;
+        const [from, to] = [Math.min(...room.anchors.map((at) => at.x)), Math.max(...room.anchors.map((at) => at.x)) + SEAT_W + 1];
+        const [free, end] = room.doorSide === "left" ? [x, from] : [to, x + w];
+        const count2 = Math.floor((end - free) / DECOR_PITCH);
+        for (let i = 0; i < count2; i++) add(DECOR[(i + room.look) % DECOR.length], (free + (end - free) * (i + 0.5) / count2) * TILE.w, box.y + 3 * TILE.h);
+      } else for (const [sprite, fx, fy] of room.doorSide === "top" ? LOBBY : FURNITURE[room.kind]) add(sprite, box.x + box.w * (room.doorSide === "left" ? 1 - fx : fx), box.y + box.h * fy);
     }
     const c = px(map.corridor);
-    const floor = c.y + c.h - 2;
-    add("plant-small", c.x + 24, floor);
-    add("plant-small", c.x + c.w - 24, floor);
-    const doors = map.rooms.filter(({ kind }) => kind === "team").map(({ doorStand }) => (doorStand.x + map.foot.w / 2) * TILE.w);
-    const clear = (x) => {
-      const free = (at) => at > c.x + 80 && at < c.x + c.w - 80 && doors.every((door) => Math.abs(door - at) >= 72);
-      for (let off = 0; off < c.w; off += TILE.w) for (const at of [x - off, x + off]) if (free(at)) return at;
-      return x;
-    };
-    add("sofa", clear(c.x + c.w * 0.25), floor);
-    add("water-cooler", clear(c.x + c.w * 0.75), floor);
-    add("wall-clock", c.x + c.w * 0.4, c.y);
-    add("wall-clock", c.x + c.w * 0.6, c.y);
+    add("wall-clock", c.x + c.w / 2, c.y - TILE.h);
     return props;
   }
   function teamFloor(room) {
     const { floor, rug } = TEAM_COLORS[room.look % TEAM_COLORS.length];
-    const [first, last] = [room.anchors[0], room.anchors.at(-1)];
-    const under = px({ x: first.x, y: room.bounds.y + 3, w: last.x + SEAT_W - first.x, h: 4 });
+    const xs = room.anchors.map(({ x }) => x);
+    const under = px({ x: Math.min(...xs), y: room.bounds.y + 2, w: Math.max(...xs) + SEAT_W - Math.min(...xs), h: room.bounds.h - 2 });
     return [{ ...px(room.bounds), color: floor }, { ...under, h: under.h - 6, color: rug }];
   }
   var setOf = (map) => ({
     w: map.columns * TILE.w,
     h: map.rows * TILE.h,
-    floors: [{ ...px(map.corridor), color: FLOORS.corridor }, ...map.rooms.flatMap((room) => room.kind === "team" ? teamFloor(room) : [{ ...px(room.bounds), color: FLOORS[room.kind] }])],
-    walls: runs(map, "wall"),
-    doors: runs(map, "door"),
+    floors: [{ ...px(map.corridor), color: FLOORS.corridor }, { ...px({ ...map.corridor, x: map.corridor.x + 1, w: map.corridor.w - 2 }), color: FLOORS.runner }, ...map.rooms.flatMap((room) => room.kind === "team" ? teamFloor(room) : [{ ...px(room.bounds), color: FLOORS[room.kind] }])],
+    walls: wallsOf(map),
+    doors: map.rooms.map(({ door }) => px(door)),
     signs: map.rooms.map((room) => ({ x: room.bounds.x * TILE.w + 4, y: room.bounds.y * TILE.h - 15, w: room.bounds.w * TILE.w - 8, text: room.name })),
     props: propsOf(map)
   });
@@ -15638,13 +15635,13 @@
   var TICK_MS = 100;
   var DWELL_MS = 4e3;
   var REPORT_MS = 5e3;
+  var headOf = (zoom) => Math.ceil(Math.max(0, SIGN - TILE.h * zoom));
+  var SIGN = 18;
   var CAPTION_MS = 5e3;
   var MUG_MS = 8e3;
   var PURR_MS = 3e3;
   var MAX_DESKS = 8;
-  var MAX_WAITING = 2;
-  var MAX_ON_BREAK = 3;
-  var MAX_IN_LAB = 4;
+  var ZOOMS = [1, 0.75, 0.625, 0.5, 0.4];
   var ASLEEP_MS = 30 * 6e4;
   var READS = /* @__PURE__ */ new Set(["Read", "Grep", "Glob", "NotebookRead", "LSP"]);
   var RUNS = /* @__PURE__ */ new Set(["Bash", "BashOutput", "KillShell", "Monitor"]);
@@ -15678,7 +15675,8 @@
   }
   function createEngine({ random = Math.random, still = () => false } = {}) {
     let office = { teams: [], people: [], shown: null };
-    let columns = 0;
+    let space = { w: 0, h: 0 };
+    let zoom = 1;
     let map = null;
     let mapKey = "";
     let set = null;
@@ -15698,7 +15696,6 @@
     const personLook = /* @__PURE__ */ new Map();
     const teamLook = /* @__PURE__ */ new Map();
     const desksOf = /* @__PURE__ */ new Map();
-    let chatsSeen = 0;
     let finished = 0;
     let teams = [];
     let version = 0;
@@ -15710,6 +15707,16 @@
       const leaving = new Set(Object.keys(roster).flatMap((id) => here.has(id) ? [] : [teamOf.get(id)]));
       const kept = teams.filter(({ id }) => leaving.has(id) && !office.teams.some((team) => team.id === id));
       return [...office.teams, ...kept].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    }
+    function fitted(specs) {
+      for (const size of ZOOMS) {
+        const columns = Math.floor(space.w / TILE.w / size);
+        const last = size === ZOOMS.at(-1);
+        if (columns < MIN_COLUMNS && !last) continue;
+        const next = buildOffice(columns, specs);
+        if (next.rows * TILE.h * size + headOf(size) <= space.h || last) return { next, size: space.w > 0 ? Math.min(size, space.w / (next.columns * TILE.w)) : size };
+      }
+      throw new Error("unreachable");
     }
     function rebuild(now) {
       teams = roomsNow();
@@ -15723,15 +15730,13 @@
         desksOf.set(id, Math.min(MAX_DESKS, Math.max(2, desksOf.get(id) ?? 0, office.people.filter(({ team }) => team === id).length)));
       }
       const specs = teams.length > 0 ? teams.map(({ id, name }) => ({ id: homeOf(id), label: name, desks: desksOf.get(id), look: teamLook.get(id) })) : [{ id: homeOf(""), label: "Free desks", desks: 4, look: 0 }];
-      chatsSeen = Math.max(chatsSeen, office.people.filter(({ chat }) => !chat).length);
-      const places = { reception: Math.min(MAX_WAITING, chatsSeen), kitchen: Math.min(MAX_ON_BREAK, chatsSeen), lab: Math.min(MAX_IN_LAB, chatsSeen) };
-      const width = Math.max(Math.floor(columns), map?.columns ?? 0);
-      const key = JSON.stringify([width, specs, places]);
+      const { next, size } = fitted(specs);
+      zoom = size;
+      const key = JSON.stringify([next.columns, specs]);
       if (key === mapKey) return;
       const old = map;
-      const next = buildOffice(width, specs, places);
       map = next;
-      mapKey = JSON.stringify([next.columns, specs, places]);
+      mapKey = key;
       set = setOf(next);
       if (!old) {
         player = spawnPlayer(next, playerRoom());
@@ -15753,7 +15758,7 @@
       }
       const paws = cat && carry(old, next, cat, CAT_FOOT);
       cat = cat && paws ? { ...cat, ...paws, path: [] } : spawnCat(next, now, random);
-      if (follow && typeof follow === "object") follow = { x: follow.x * next.columns / old.columns, y: follow.y };
+      if (follow && typeof follow === "object") follow = { x: follow.x * next.columns / old.columns, y: follow.y * next.rows / old.rows };
     }
     function route(person2, now) {
       const home = homeOf(person2.team);
@@ -15844,9 +15849,10 @@
           direct(now);
         });
       },
-      /** The view's width in tiles; the office is never narrower than that. */
-      resize(width, now) {
-        columns = width;
+      /** The pixels there are for the office. It is as wide as that, and as tall as its rooms need. */
+      resize(w, h, now) {
+        if (w === space.w && h === space.h) return;
+        space = { w, h };
         if (begun)
           changed(() => {
             rebuild(now);
@@ -15925,7 +15931,7 @@
           else if (target.thing === "cooler") say(COOLER_LINES[Math.floor(random() * COOLER_LINES.length)], now);
           else if (target.thing === "whiteboard") say(`${summaryOf(office.people)}.${finished > 0 ? ` ${count(finished, "chat")} finished while you watched.` : ""}`, now);
           else {
-            const commands = office.people.reduce((sum2, person2) => sum2 + person2.commands, 0);
+            const commands = office.people.reduce((sum, person2) => sum + person2.commands, 0);
             say(commands > 0 ? `${count(commands, "command")} running in the background` : "The servers are quiet", now);
           }
           return null;
@@ -15942,7 +15948,9 @@
       figures(now) {
         return map && set ? figuresOf({ map, props: set.props, roster, motion, player, cat, purring: purring > now, selected, now }) : [];
       },
-      map: () => map
+      map: () => map,
+      /** How large the office is drawn to show all of it. */
+      zoom: () => zoom
     };
     return engine2;
   }
@@ -15956,7 +15964,8 @@
   var HAND_Y = 12;
   var SEAT_DROP = 6;
   var EASE = 0.25;
-  var MAX_FAR = 0.5;
+  var OFFICE_SHARE = 0.62;
+  var MIN_HEIGHT = 200;
   var PLATE = { letter: 5.42, edges: 8 };
   var DRAG_PX = 5;
   var depthOf = (y) => (100 + Math.round(y)) * 16;
@@ -15998,7 +16007,9 @@
     let timer2 = null;
     let gone = false;
     let zoom = 1;
-    let far = false;
+    let close = false;
+    const panel = view.closest(".panel") ?? view;
+    const room = () => Math.max(MIN_HEIGHT, Math.round(panel.clientHeight * OFFICE_SHARE));
     let hovered = null;
     const tileW = () => TILE.w * zoom;
     const tileH = () => TILE.h * zoom;
@@ -16013,7 +16024,7 @@
         floor.style.backgroundColor = color;
         world.append(floor);
       }
-      for (const { x, y, w, h } of next.walls) world.append(element("office-wall", { left: x, top: y, w, h }));
+      for (const { x, y, w, h, front } of next.walls) world.append(element(front ? "office-wall is-front" : "office-wall", { left: x, top: y, w, h }));
       for (const { x, y, w, h } of next.doors) world.append(element("office-door", { left: x, top: y, w, h }));
       for (const { x, y, w, text } of next.signs) {
         const sign = element("office-sign", { left: x, top: y });
@@ -16128,9 +16139,13 @@
     function drawCamera(now) {
       const map = engine2.map();
       if (!map) return false;
-      zoom = far ? Math.min(MAX_FAR, view.clientWidth / (map.columns * TILE.w), view.clientHeight / (map.rows * TILE.h)) : 1;
+      const fit = engine2.zoom();
+      zoom = !close ? fit : fit < 1 ? 1 : 1.5;
+      const height = `${Math.min(room(), Math.round(map.rows * TILE.h * fit) + headOf(fit))}px`;
+      if (view.style.height !== height) view.style.height = height;
       world.style.setProperty("--words", String(1 / zoom));
-      const target = viewFor(map, view.clientWidth / tileW(), view.clientHeight / tileH(), engine2.focus());
+      const head = headOf(zoom);
+      const target = viewFor(map, view.clientWidth / tileW(), (view.clientHeight - head) / tileH(), engine2.focus());
       const to = { x: target.x * tileW(), y: target.y * tileH() };
       const left = camera ? Math.hypot(to.x - camera.x, to.y - camera.y) : 0;
       if (!camera || left < 0.5 || reduced.matches || dragging) camera = to;
@@ -16139,7 +16154,7 @@
         camera = { x: camera.x + (to.x - camera.x) * share, y: camera.y + (to.y - camera.y) * share };
       }
       const spareX = Math.max(0, (view.clientWidth - map.columns * tileW()) / 2);
-      const spareY = Math.max(0, (view.clientHeight - map.rows * tileH()) / 2);
+      const spareY = head + Math.max(0, (view.clientHeight - head - map.rows * tileH()) / 2);
       world.style.transform = `translate(${Math.round(spareX - camera.x)}px, ${Math.round(spareY - camera.y)}px) scale(${zoom})`;
       return camera !== to;
     }
@@ -16230,16 +16245,17 @@
     view.addEventListener("dblclick", double);
     document.addEventListener("visibilitychange", run);
     const sizes = new ResizeObserver(() => {
-      engine2.resize(view.clientWidth / TILE.w, Date.now());
+      engine2.resize(view.clientWidth, room(), Date.now());
       request();
     });
     sizes.observe(view);
+    sizes.observe(panel);
     const hourly = setInterval(run, 5 * 6e4);
     run();
     return {
       sync: request,
-      far(on) {
-        far = on;
+      closer(on) {
+        close = on;
         camera = null;
         request();
       },
@@ -16256,7 +16272,7 @@
   }
 
   // src/panel/state.ts
-  var store = createStore({ office: null, problem: null, selected: null, refused: null, caption: null, far: false });
+  var store = createStore({ office: null, problem: null, selected: null, refused: null, caption: null, close: false });
   var engine = createEngine({ still: () => matchMedia("(prefers-reduced-motion: reduce)").matches });
   var POLL_MS = 2e3;
   var timer = null;
@@ -16312,7 +16328,7 @@
   var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
   var KEYS = { KeyW: "up", ArrowUp: "up", KeyA: "left", ArrowLeft: "left", KeyS: "down", ArrowDown: "down", KeyD: "right", ArrowRight: "right" };
   function OfficeView({ office }) {
-    const { caption, far, selected } = useStore(store);
+    const { caption, close, selected } = useStore(store);
     const view = (0, import_react8.useRef)(null);
     const stage = (0, import_react8.useRef)(null);
     const down = (0, import_react8.useRef)([]);
@@ -16321,7 +16337,7 @@
       return () => made.dispose();
     }, []);
     (0, import_react8.useEffect)(() => stage.current?.sync(), [office, selected]);
-    (0, import_react8.useEffect)(() => stage.current?.far(far), [far]);
+    (0, import_react8.useEffect)(() => stage.current?.closer(close), [close]);
     const hold = (keys) => {
       down.current = keys;
       engine.hold(keys.at(-1) ?? null);
@@ -16332,7 +16348,7 @@
       if (direction) {
         if (!event.repeat) hold([...down.current.filter((key) => key !== direction), direction]);
       } else if (event.key === "]" || event.key === "[") engine.jump(event.key === "]" ? 1 : -1);
-      else if (event.code === "KeyZ") store.set({ far: !far });
+      else if (event.code === "KeyZ") store.set({ close: !close });
       else if (event.code === "KeyE" || event.key === "Enter") {
         if (event.repeat) return;
         const person2 = engine.use(Date.now());
@@ -16348,7 +16364,7 @@
         "div",
         {
           ref: view,
-          className: far ? "office-view is-far" : "office-view",
+          className: "office-view",
           tabIndex: 0,
           role: "application",
           "aria-label": `Office. ${summaryOf(office.people)}. Walk with the arrow keys, press E to use what is next to you.`,
@@ -16362,7 +16378,7 @@
       ),
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "office-foot", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "office-caption", children: caption ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-news", children: caption }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-keys", children: "Click to walk, E to use things, Z to zoom" }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(IconButton, { icon: far ? LuZoomIn : LuZoomOut, label: far ? "Look closer" : "See the whole office", onClick: () => store.set({ far: !far }) })
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(IconButton, { icon: close ? LuZoomOut : LuZoomIn, label: close ? "See the whole office" : "Look closer", onClick: () => store.set({ close: !close }) })
       ] })
     ] });
   }
