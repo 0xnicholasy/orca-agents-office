@@ -1,0 +1,282 @@
+// The living office: who is where, what they are doing, and where everybody walks next. It draws nothing and
+// keeps no clock of its own, so the tests can run it tick by tick.
+import { centreOf } from '../office/camera'
+import { spawnCat, stepCat, type Cat, type Random } from '../office/cat'
+import { buildOffice, canStand, DESK_PITCH, type OfficeMap, type Point, type TeamSpec } from '../office/map'
+import { assignTarget, enter, roomOf, seat, step, walkTo } from '../office/motion'
+import { jumpRoom, spawnPlayer, stepPlayer, walkPlayer, type Player } from '../office/player'
+import { figuresOf, setOf, type SceneFigure, type SceneSet } from '../office/scene'
+import type { Facing, Motion, Pose, RoomId, Roster } from '../office/types'
+import { targetOf, THING_LABELS, type Target } from '../office/use'
+import type { Office, Person } from '../people'
+
+export const TICK_MS = 100
+/** Somebody stays in a room at least this long, so quick tool calls do not make them turn around half way. */
+export const DWELL_MS = 4_000
+/** How long somebody who just finished says so at the reception. */
+export const REPORT_MS = 5_000
+const CAPTION_MS = 5_000
+const MUG_MS = 8_000
+const PURR_MS = 3_000
+/** Rooms grow for this many desks; more people than that crowd together. */
+const MAX_DESKS = 4
+
+const READS = new Set(['Read', 'Grep', 'Glob', 'NotebookRead', 'LSP'])
+const RUNS = new Set(['Bash', 'BashOutput', 'KillShell', 'Monitor'])
+const TALKS = new Set(['Agent', 'Task', 'TaskStop', 'SendMessage', 'AskUserQuestion'])
+
+/** The room a tool is used in, and how that looks. */
+export function placeFor(tool: string | null, home: RoomId): { room: RoomId; pose: Pose } {
+  if (tool && RUNS.has(tool)) return { room: 'lab', pose: 'run' }
+  if (tool === 'WebSearch' || tool === 'WebFetch' || (tool?.startsWith('mcp__') && /fetch|http|search|browser/i.test(tool))) return { room: 'booths', pose: 'call' }
+  if (tool && TALKS.has(tool)) return { room: 'conference', pose: 'talk' }
+  return { room: home, pose: tool && READS.has(tool) ? 'read' : 'type' }
+}
+
+const COOLER_LINES = ['Cold water. Nice.', 'The cooler gurgles.', 'Somebody refilled the jug.', 'The jug is nearly empty.']
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+export function summaryOf(people: readonly Person[]): string {
+  const chats = people.filter(({ chat }) => !chat)
+  const of = (status: Person['status']) => chats.filter((person) => person.status === status).length
+  const parts = [
+    [of('needs-you'), of('needs-you') === 1 ? 'needs you' : 'need you'],
+    [of('working'), 'working'],
+    [of('failed'), 'stopped'],
+    [of('done'), 'finished']
+  ] as const
+  return parts.flatMap(([n, word]) => (n > 0 ? [`${n} ${word}`] : [])).join(', ') || 'Nobody is working'
+}
+
+export type Engine = ReturnType<typeof createEngine>
+
+export function createEngine({ random = Math.random, still = () => false }: { random?: Random; still?: () => boolean } = {}) {
+  let office: Office = { teams: [], people: [], shown: null }
+  let columns = 0
+  let map: OfficeMap | null = null
+  let mapKey = ''
+  let set: SceneSet | null = null
+  let roster: Roster = {}
+  let motion: Motion = {}
+  let player: Player | null = null
+  let cat: Cat | null = null
+  let selected: string | null = null
+  /** Null follows the player; a string follows that person; a point is where the view was dragged to. */
+  let follow: string | Point | null = null
+  let held: Facing | null = null
+  let caption: { text: string; until: number } | null = null
+  let purring = 0
+  let begun = false
+  /** When somebody last changed rooms, and when they finished, as seen here. */
+  const movedAt = new Map<string, number>()
+  const finishedAt = new Map<string, number>()
+  let version = 0
+
+  const homeOf = (team: string): RoomId => `team:${team}`
+  const playerRoom = () => (office.shown === null ? 'reception' : homeOf(office.shown))
+  const say = (text: string, now: number) => void (caption = { text, until: now + CAPTION_MS })
+
+  /** Builds the map again when its rooms or its width changed; everybody is then seated at once. */
+  function rebuild(now: number): void {
+    const busiest = Math.max(1, ...office.teams.map(({ id }) => office.people.filter(({ team }) => team === id).length))
+    const teams: TeamSpec[] = office.teams.map(({ id, name }) => ({ id: `team:${id}`, label: name }))
+    // Without any workspace the top row would be one thick wall.
+    if (teams.length === 0) teams.push({ id: 'team:', label: 'Free desks' })
+    const width = Math.max(Math.floor(columns), teams.length * (Math.min(busiest, MAX_DESKS) * DESK_PITCH + 1) + 1)
+    const key = JSON.stringify([width, teams])
+    if (key === mapKey) return
+    mapKey = key
+    map = buildOffice(width, teams)
+    set = setOf(map)
+    motion = {}
+    player = spawnPlayer(map, playerRoom())
+    cat = spawnCat(map, now, random)
+    if (typeof follow === 'object') follow = null
+  }
+
+  /** Where somebody belongs now, and how they look there. */
+  function route(person: Person, now: number): void {
+    const home = homeOf(person.team)
+    const before = roster[person.id]
+    const base = { id: person.id, label: person.name, tier: person.tier, faded: false }
+    if (person.status === 'working') {
+      finishedAt.delete(person.id)
+      const to = placeFor(person.tool, home)
+      const settled = before && before.room !== to.room && before.room !== 'reception' && before.room !== 'kitchen' && now - (movedAt.get(person.id) ?? 0) < DWELL_MS
+      roster[person.id] = { ...base, ...(settled ? { room: before.room, pose: before.pose } : to) }
+    } else if (person.status === 'needs-you') {
+      finishedAt.delete(person.id)
+      roster[person.id] = { ...base, room: 'reception', pose: 'talk', bubble: 'I need you' }
+    } else {
+      // Only somebody seen working reports; whoever had finished before is already on a break.
+      if (!finishedAt.has(person.id)) finishedAt.set(person.id, before && !before.faded ? now : -Infinity)
+      const reports = now - finishedAt.get(person.id)! < REPORT_MS
+      const word = person.status === 'failed' ? 'I had to stop' : 'Done!'
+      roster[person.id] = { ...base, faded: !reports, room: reports ? 'reception' : 'kitchen', pose: 'idle', ...(reports ? { bubble: word } : {}) }
+    }
+    if (before?.room !== roster[person.id]!.room) movedAt.set(person.id, now)
+  }
+
+  function forget(id: string): void {
+    delete roster[id]
+    movedAt.delete(id)
+    finishedAt.delete(id)
+    if (follow === id) follow = null
+  }
+
+  /** Sends everybody to their room, and people who are not in the office any more out of the door. */
+  function direct(now: number): void {
+    if (!map) return
+    const here = new Set(office.people.map(({ id }) => id))
+    const exit = roomOf(map, 'reception')!.doorStand
+    for (const person of office.people) route(person, now)
+    for (const agent of Object.values(roster)) {
+      if (here.has(agent.id)) {
+        motion = assignTarget(motion, map, agent.id, agent.room)
+        continue
+      }
+      const at = motion[agent.id]
+      roster[agent.id] = { id: agent.id, label: agent.label, tier: agent.tier, room: 'reception', pose: 'idle', faded: true }
+      motion = walkTo(motion, map, agent.id, exit)
+      if (!at || (at.x === exit.x && at.y === exit.y)) forget(agent.id)
+    }
+    motion = seat(motion, map, roster)
+  }
+
+  function changed<T>(run: () => T): T {
+    version += 1
+    return run()
+  }
+
+  function reach(): Target | null {
+    return map && set && player ? targetOf({ map, props: set.props, player, motion, cat }) : null
+  }
+
+  const engine = {
+    /** Goes up whenever there is something new to draw. */
+    version: () => version,
+    set: () => set,
+    selected: () => selected,
+    player: () => player,
+    where: (id: string) => ({ ...roster[id], at: motion[id] }),
+
+    update(next: Office, now: number): void {
+      changed(() => {
+        const known = begun
+        office = next
+        begun = true
+        rebuild(now)
+        if (known) for (const { id } of next.people) if (!roster[id] && map) motion = enter(motion, map, id)
+        if (selected !== null && !next.people.some(({ id }) => id === selected)) selected = null
+        direct(now)
+      })
+    },
+
+    /** The view's width in tiles; the office is never narrower than that. */
+    resize(width: number, now: number): void {
+      columns = width
+      if (begun)
+        changed(() => {
+          rebuild(now)
+          direct(now)
+        })
+    },
+
+    tick(now: number): void {
+      if (!map) return
+      const before = [motion, player, cat, caption, purring]
+      direct(now)
+      motion = step(motion, still())
+      if (player) {
+        player = stepPlayer(player, map, held, playerRoom())
+        if (still() && player.path.length > 0) player = { ...player, ...player.path.at(-1)!, path: [] }
+        if (player.act?.kind === 'mug' && player.act.until <= now) {
+          const { act: _act, ...rest } = player
+          player = rest
+        }
+        if (held) follow = null
+      }
+      if (cat && !still()) cat = stepCat(cat, map, now, random)
+      if (caption && caption.until <= now) caption = null
+      if (purring && purring <= now) purring = 0
+      if ([motion, player, cat, caption, purring].some((value, i) => value !== before[i])) version += 1
+    },
+
+    /** The direction whose key is down. */
+    hold(direction: Facing | null): void {
+      held = direction
+    },
+    jump(by: 1 | -1): void {
+      if (map && player) {
+        player = jumpRoom(player, map, by)
+        follow = null
+        version += 1
+      }
+    },
+    /** Walks to a clicked tile: the player's feet end up there, or as near as the walls allow. */
+    walk(to: Point): void {
+      if (!map || !player) return
+      const { foot } = map
+      const [x, y] = [Math.floor(to.x - foot.w / 2), Math.floor(to.y - foot.h + 1)]
+      for (let far = 0; far <= foot.h; far++) {
+        for (const [dx, dy] of far === 0 ? [[0, 0]] : [[0, -far], [0, far], [-far, 0], [far, 0], [-far, -far], [far, -far], [-far, far], [far, far]]) {
+          if (!canStand(map, x + dx!, y + dy!)) continue
+          player = walkPlayer(player, map, { x: x + dx!, y: y + dy! })
+          follow = null
+          version += 1
+          return
+        }
+      }
+    },
+
+    select(id: string | null): void {
+      changed(() => {
+        selected = id
+        follow = id
+      })
+    },
+    drag(to: Point): void {
+      changed(() => (follow = to))
+    },
+    focus(): Point {
+      if (!map) return { x: 0, y: 0 }
+      if (follow && typeof follow === 'object') return follow
+      const at = (follow ? motion[follow] : null) ?? player
+      return at ? centreOf(map, at) : { x: map.columns / 2, y: map.rows / 2 }
+    },
+
+    /** Uses what the player stands next to. Answers the person when it is one. */
+    use(now: number): string | null {
+      const target = reach()
+      if (!target || !player) return null
+      return changed(() => {
+        if (target.kind === 'agent') return target.id
+        if (target.kind === 'cat') purring = now + PURR_MS
+        else if (target.thing === 'coffee') player = { ...player!, act: { kind: 'mug', until: now + MUG_MS } }
+        else if (target.thing === 'sofa') player = { ...player!, path: [], act: { kind: 'sit' } }
+        else if (target.thing === 'cooler') say(COOLER_LINES[Math.floor(random() * COOLER_LINES.length)]!, now)
+        else if (target.thing === 'whiteboard') say(summaryOf(office.people), now)
+        else {
+          const commands = office.people.reduce((sum, person) => sum + person.commands, 0)
+          say(commands > 0 ? `${count(commands, 'command')} running in the background` : 'The servers are quiet', now)
+        }
+        return null
+      })
+    },
+
+    /** The line under the office: what just happened, else what E does here. */
+    caption(): string | null {
+      if (caption) return caption.text
+      const target = reach()
+      if (!target || player?.act?.kind === 'sit') return null
+      if (target.kind === 'agent') return target.id === selected ? 'E: open this chat' : `E: talk to ${roster[target.id]?.label ?? 'them'}`
+      return `E: ${target.kind === 'cat' ? 'stroke the cat' : THING_LABELS[target.thing]}`
+    },
+
+    figures(now: number): SceneFigure[] {
+      return map && set ? figuresOf({ map, props: set.props, roster, motion, player, cat, purring: purring > now, selected, now }) : []
+    },
+    map: () => map
+  }
+  return engine
+}

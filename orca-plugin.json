@@ -1,0 +1,47 @@
+{
+  "manifestVersion": 2,
+  "id": "agents-office",
+  "name": "Agents Office",
+  "version": "0.1.0",
+  "description": "Every running chat as a person in a pixel-art office in Orca's sidebar. They walk to the lab to run commands, to the phone booths to search the web and to reception when they need you. Walk around, pet the cat, and open any chat.",
+  "author": {
+    "name": "0xnicholasy",
+    "url": "https://github.com/0xnicholasy"
+  },
+  "repository": "https://github.com/0xnicholasy/orca-agents-office",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "office",
+        "title": "Agents Office",
+        "icon": {
+          "path": "M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"
+        },
+        "entry": "panel/index.html",
+        "ui": "html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ]
+}

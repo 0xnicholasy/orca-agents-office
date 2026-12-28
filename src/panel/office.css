@@ -1,0 +1,200 @@
+/* The office keeps its own colors in every theme: they belong to the art. */
+.office {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 391px is the whole office from top to bottom; a short panel shows part of it and follows you. */
+.office-view {
+  position: relative;
+  flex: 0 1 391px;
+  height: 391px;
+  min-height: 0;
+  max-height: 60vh;
+  overflow: hidden;
+  outline: 0;
+  background: #14161d;
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+}
+
+.office-view:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+/* The outline has to lie over the office. */
+.office-view:focus-visible::after {
+  position: absolute;
+  z-index: 3;
+  border: 2px solid var(--focus);
+  content: '';
+  inset: 0;
+  pointer-events: none;
+}
+
+.office-world {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  isolation: isolate;
+}
+
+.office-world > * {
+  position: absolute;
+}
+
+.office-floor {
+  background-image: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 17px), repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 16px);
+}
+
+.office-wall {
+  z-index: 1;
+  background: #5c6370;
+  box-shadow: inset 0 -4px 0 #454b57;
+}
+
+.office-door {
+  z-index: 2;
+  background: #8a6d46;
+  box-shadow: inset 0 0 0 2px #6b5436;
+}
+
+.office-sign {
+  z-index: 90000;
+  overflow: hidden;
+  padding: 1px 5px;
+  border: 1px solid #8a6a2a;
+  background: #1c1e26;
+  color: #f0aa28;
+  font: bold 9px/12px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sprite {
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.sprite.is-person {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sprite.is-faded {
+  opacity: 0.6;
+}
+
+.sprite.is-selected {
+  filter: drop-shadow(2px 0 0 #ffd54f) drop-shadow(-2px 0 0 #ffd54f) drop-shadow(0 2px 0 #ffd54f) drop-shadow(0 -2px 0 #ffd54f);
+}
+
+/* Names and speech lie above everybody, so nobody in front hides them. */
+.office-tag {
+  display: flex;
+  z-index: 90001;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font: bold 9px/11px var(--mono);
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.office-plate {
+  padding: 0 3px;
+  border: 1px solid rgb(0 0 0 / 0.65);
+  color: #1c1e26;
+  white-space: nowrap;
+}
+
+.office-bubble {
+  position: relative;
+  margin-bottom: 6px;
+  padding: 2px 5px;
+  border: 2px solid #1c1e26;
+  background: #f4f1e6;
+  color: #1c1e26;
+  white-space: nowrap;
+}
+
+.office-bubble::after {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  margin-left: -4px;
+  border: 4px solid transparent;
+  border-top: 5px solid #1c1e26;
+  border-bottom: 0;
+  content: '';
+}
+
+.office-emote {
+  color: #ff5a7a;
+  font-size: 16px;
+  line-height: 16px;
+}
+
+.office-night {
+  position: absolute;
+  z-index: 1;
+  background: #98a6e6;
+  inset: 0;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.office-night[hidden] {
+  display: none;
+}
+
+.office-caption {
+  overflow: hidden;
+  flex: none;
+  height: 24px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.office-caption .is-news {
+  color: var(--fg);
+}
+
+.people-title {
+  padding: 10px 12px 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.person ul ul,
+.person ul > .row ~ .row {
+  margin-inline-start: 18px;
+}
+
+.person-more {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 4px 12px 10px 34px;
+}
+
+.person-said {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
