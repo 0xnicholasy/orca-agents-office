@@ -1,6 +1,6 @@
 // Tile map of the office. Pure data and geometry. A person covers FOOT tiles whose top-left tile is their position.
 //
-//   top row      one team room per workspace, equal widths
+//   top row      one team room per workspace, as wide as its desks need
 //   corridor
 //   bottom row   Reception | Conference | Kitchen | Test Lab | Booths
 //
@@ -21,9 +21,13 @@ export type Room = {
   doorStand: Point
   /** Desks or standing places, left to right. */
   anchors: Point[]
+  /** A team room's colors: an index into TEAM_COLORS. */
+  look: number
 }
 export type OfficeMap = { columns: number; rows: number; tiles: TileKind[][]; rooms: Room[]; corridor: Rect; foot: Footprint }
-export type TeamSpec = { id: `team:${string}`; label: string }
+export type TeamSpec = { id: `team:${string}`; label: string; desks: number; look: number }
+/** How many people a shared room has a place for; one when it is not named. */
+export type Places = Partial<Record<SharedRoom, number>>
 
 export const FOOT: Footprint = { w: 5, h: 5 }
 export const CAT_FOOT: Footprint = { w: 3, h: 2 }
@@ -33,9 +37,10 @@ export const SEAT_W = 8
 const BAND_ROWS = 7
 const CORRIDOR_ROWS = 5
 export const ROWS = BAND_ROWS * 2 + CORRIDOR_ROWS + 4
-export const DESK_PITCH = 9
+const DESK_PITCH = 9
 const SHARED_PITCH = 6
 const TEAM_MIN_WIDTH = 17
+/** One place, and the doorway. */
 const SHARED_MIN_WIDTH = 13
 
 const SHARED: readonly { id: SharedRoom; name: string }[] = [
@@ -45,22 +50,28 @@ const SHARED: readonly { id: SharedRoom; name: string }[] = [
   { id: 'lab', name: 'Test Lab' },
   { id: 'booths', name: 'Booths' }
 ]
-export const MIN_COLUMNS = SHARED.length * (SHARED_MIN_WIDTH + 1) + 1
 
-/** Equal shares of `total`; what is left over goes to the first. */
-const shares = (count: number, total: number): number[] => {
-  const base = Math.floor(total / count)
-  return Array.from({ length: count }, (_, i) => (i === 0 ? base + total - base * count : base))
+/** What each needs, and an equal share of the rest; what is left over goes to the first. */
+const shares = (needs: readonly number[], total: number): number[] => {
+  const spare = total - sum(needs)
+  const base = Math.floor(spare / needs.length)
+  return needs.map((need, i) => need + base + (i === 0 ? spare - base * needs.length : 0))
 }
+const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
+const teamWidth = ({ desks }: TeamSpec) => Math.max(TEAM_MIN_WIDTH, desks * DESK_PITCH - 1)
+const sharedWidth = (places: number) => Math.max(SHARED_MIN_WIDTH, (places + 1) * SHARED_PITCH + 1)
 
-type Spec = { id: RoomId; name: string; kind: RoomKind }
+type Spec = { id: RoomId; name: string; kind: RoomKind; desks: number; look: number }
 
 function makeRoom(spec: Spec, x: number, width: number, top: number, doorBelow: boolean): Room {
   const span = spec.kind === 'team' ? SEAT_W : FOOT.w
   const pitch = spec.kind === 'team' ? DESK_PITCH : SHARED_PITCH
   const gap = pitch - span
-  const count = Math.max(1, Math.floor((width + gap) / pitch))
-  const offset = Math.floor((width - (pitch * count - gap)) / 2)
+  const fits = Math.max(1, Math.floor((width + gap) / pitch))
+  // The rest of a wide team room is for its furniture.
+  const count = spec.kind === 'team' ? Math.min(fits, spec.desks) : fits
+  const spare = width - (pitch * count - gap)
+  const offset = spec.kind === 'team' ? Math.min(2, Math.floor(spare / 2)) : Math.floor(spare / 2)
   // The first two rows stay free for the sign and the name plates.
   const all = Array.from({ length: count }, (_, i) => ({ x: x + offset + pitch * i, y: top + 2 }))
   // Doors are up to twice a person wide, so they read as openings. A top room's is centred, a bottom room's is at the right.
@@ -68,7 +79,10 @@ function makeRoom(spec: Spec, x: number, width: number, top: number, doorBelow: 
   const stand = doorBelow ? { x: x + Math.floor((width - FOOT.w) / 2), y: top + BAND_ROWS - FOOT.h } : { x: x + width - FOOT.w, y: top }
   const doorX = doorBelow ? stand.x - Math.floor((doorW - FOOT.w) / 2) : stand.x + FOOT.w - doorW
   return {
-    ...spec,
+    id: spec.id,
+    name: spec.name,
+    kind: spec.kind,
+    look: spec.look,
     bounds: { x, y: top, w: width, h: BAND_ROWS },
     door: Array.from({ length: doorW }, (_, i) => ({ x: doorX + i, y: doorBelow ? top + BAND_ROWS : top - 1 })),
     doorStand: stand,
@@ -78,19 +92,21 @@ function makeRoom(spec: Spec, x: number, width: number, top: number, doorBelow: 
 }
 
 /** The office for these teams, at least `columns` wide and as wide as every room needs. */
-export function buildOffice(columns: number, teams: readonly TeamSpec[]): OfficeMap {
-  const width = Math.max(Math.floor(columns), MIN_COLUMNS, teams.length * (TEAM_MIN_WIDTH + 1) + 1)
+export function buildOffice(columns: number, teams: readonly TeamSpec[], places: Places = {}): OfficeMap {
+  const teamNeeds = teams.map(teamWidth)
+  const sharedNeeds = SHARED.map(({ id }) => sharedWidth(places[id] ?? 1))
+  const width = Math.max(Math.floor(columns), ...[teamNeeds, sharedNeeds].map((needs) => sum(needs) + needs.length + 1))
   const corridor: Rect = { x: 1, y: BAND_ROWS + 2, w: width - 2, h: CORRIDOR_ROWS }
   const rooms: Room[] = []
-  const row = (specs: readonly Spec[], top: number, doorBelow: boolean) => {
+  const row = (specs: readonly Spec[], needs: readonly number[], top: number, doorBelow: boolean) => {
     let x = 1
-    shares(specs.length, width - specs.length - 1).forEach((w, i) => {
+    shares(needs, width - specs.length - 1).forEach((w, i) => {
       rooms.push(makeRoom(specs[i]!, x, w, top, doorBelow))
       x += w + 1
     })
   }
-  if (teams.length > 0) row(teams.map(({ id, label }): Spec => ({ id, name: label, kind: 'team' })), 1, true)
-  row(SHARED.map((spec): Spec => ({ ...spec, kind: spec.id })), corridor.y + corridor.h + 1, false)
+  if (teams.length > 0) row(teams.map(({ id, label, desks, look }): Spec => ({ id, name: label, kind: 'team', desks, look })), teamNeeds, 1, true)
+  row(SHARED.map((spec): Spec => ({ ...spec, kind: spec.id, desks: 0, look: 0 })), sharedNeeds, corridor.y + corridor.h + 1, false)
 
   const tiles: TileKind[][] = Array.from({ length: ROWS }, () => Array<TileKind>(width).fill('wall'))
   const fill = (r: Rect) => {

@@ -82,10 +82,21 @@ export const FLOORS: Readonly<Record<RoomKind | 'corridor', string>> = {
 
 export const PLATES: Readonly<Record<Tier, string>> = { haiku: '#4fc3f7', sonnet: '#66bb6a', opus: '#ffb74d', fable: '#ba68c8', grey: '#9e9e9e' }
 
-const VARIANTS = 8
-/** Which of the drawn people somebody is: always the same one for the same id. */
-export function variantOf(id: string): number {
+/** A workspace's room: its floor, and the rug under its desks. */
+export const TEAM_COLORS: readonly { floor: string; rug: string }[] = [
+  { floor: '#2b303b', rug: '#3b5678' },
+  { floor: '#2c342f', rug: '#456b50' },
+  { floor: '#332e39', rug: '#6b5080' },
+  { floor: '#37312c', rug: '#7d6040' },
+  { floor: '#2a3439', rug: '#38707a' },
+  { floor: '#352f30', rug: '#7d4a54' }
+]
+
+/** The first of the eight drawn people is the player. */
+export const LOOKS = [2, 3, 4, 5, 6, 7, 8] as const
+/** A number that is always the same for the same id. */
+export function hashOf(id: string): number {
   let hash = 0x811c9dc5
   for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 0x01000193) >>> 0
-  return (hash % VARIANTS) + 1
+  return hash
 }

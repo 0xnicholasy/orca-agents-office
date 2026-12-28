@@ -63,7 +63,7 @@ test('people walk to the room of their tool, and stay a moment', () => {
 test('somebody who needs you waits at the reception; somebody finished reports, then takes a break', () => {
   const view = run(office(person('a'), person('b')))
   view.update(office(person('a', { status: 'needs-you' }), person('b', { status: 'done' })))
-  assert.equal(view.engine.where('a').bubble, 'I need you')
+  assert.equal(view.engine.where('a').bubble, 'Psst!')
   assert.equal(view.engine.where('b').bubble, 'Done!')
   view.pass(REPORT_MS + 20_000)
   assert.equal(view.roomOf('a'), 'reception')

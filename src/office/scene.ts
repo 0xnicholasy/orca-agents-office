@@ -1,7 +1,7 @@
 // What to draw, in world pixels: the rooms and furniture of a map, and everybody in it. Pure.
-import { FLOORS, PLATES, SEAT, SPRITES, TILE, variantOf, type SpriteLayer, type SpriteName } from './art'
+import { FLOORS, PLATES, SEAT, SPRITES, TEAM_COLORS, TILE, type SpriteLayer, type SpriteName } from './art'
 import type { Cat } from './cat'
-import { CAT_FOOT, SEAT_W, type OfficeMap, type Rect } from './map'
+import { CAT_FOOT, SEAT_W, type OfficeMap, type Rect, type Room } from './map'
 import { facingOf, roomOf } from './motion'
 import type { Player } from './player'
 import type { Facing, Motion, OfficeAgent, Roster, RoomKind } from './types'
@@ -26,6 +26,9 @@ export type SceneFigure = {
   faded: boolean
   selected: boolean
   mug: boolean
+  /** The plate only shows while the mouse is over them. */
+  quiet: boolean
+  cheer: boolean
   bubble?: string
   emote?: string
 }
@@ -58,6 +61,10 @@ const FURNITURE: Readonly<Record<Exclude<RoomKind, 'team'>, readonly (readonly [
   booths: [['wall-clock', 0.5, 0]]
 }
 
+/** What fills a team room next to its desks, one every `DECOR_PITCH` tiles. */
+const DECOR: readonly SpriteName[] = ['whiteboard', 'plant-tall', 'armchair', 'printer', 'plant-small', 'water-cooler']
+const DECOR_PITCH = 8
+
 export function propsOf(map: OfficeMap): SceneProp[] {
   const props: SceneProp[] = []
   const add = (sprite: SpriteName, x: number, y: number) => void props.push({ sprite, x: Math.round(x), y: Math.round(y), layer: SPRITES[sprite].layer })
@@ -75,7 +82,12 @@ export function propsOf(map: OfficeMap): SceneProp[] {
         add('phone', centre + TILE.w * 2, foot - TILE.h)
       }
     }
-    if (room.kind !== 'team') for (const [sprite, fx, fy] of FURNITURE[room.kind]) add(sprite, box.x + box.w * fx, box.y + box.h * fy)
+    if (room.kind === 'team') {
+      const free = room.anchors.at(-1)!.x + SEAT_W + 1
+      const count = Math.floor((room.bounds.x + room.bounds.w - free) / DECOR_PITCH)
+      // Every room starts at another piece, so they do not all look furnished by the same person.
+      for (let i = 0; i < count; i++) add(DECOR[(i + room.look) % DECOR.length]!, (free + DECOR_PITCH * (i + 0.5)) * TILE.w, box.y + box.h * 0.5)
+    } else for (const [sprite, fx, fy] of FURNITURE[room.kind]) add(sprite, box.x + box.w * fx, box.y + box.h * fy)
   }
   const c = px(map.corridor)
   const floor = c.y + c.h - 2
@@ -88,18 +100,24 @@ export function propsOf(map: OfficeMap): SceneProp[] {
   return props
 }
 
+function teamFloor(room: Room): SceneBox[] {
+  const { floor, rug } = TEAM_COLORS[room.look % TEAM_COLORS.length]!
+  const [first, last] = [room.anchors[0]!, room.anchors.at(-1)!]
+  const under = px({ x: first.x, y: room.bounds.y + 3, w: last.x + SEAT_W - first.x, h: 4 })
+  return [{ ...px(room.bounds), color: floor }, { ...under, h: under.h - 6, color: rug }]
+}
+
 export const setOf = (map: OfficeMap): SceneSet => ({
   w: map.columns * TILE.w,
   h: map.rows * TILE.h,
-  floors: [{ ...px(map.corridor), color: FLOORS.corridor }, ...map.rooms.map((room) => ({ ...px(room.bounds), color: FLOORS[room.kind] }))],
+  floors: [{ ...px(map.corridor), color: FLOORS.corridor }, ...map.rooms.flatMap((room) => (room.kind === 'team' ? teamFloor(room) : [{ ...px(room.bounds), color: FLOORS[room.kind] }]))],
   walls: runs(map, 'wall'),
   doors: runs(map, 'door'),
   signs: map.rooms.map((room) => ({ x: room.bounds.x * TILE.w + 4, y: room.bounds.y * TILE.h - 15, w: room.bounds.w * TILE.w - 8, text: room.name })),
   props: propsOf(map)
 })
 
-/** As wide as a desk, so neighbours can both be read. */
-const PLATE_CHARS = 12
+const PLATE_CHARS = 32
 const PLAYER_VARIANT = 1
 /** How far from the sofa's middle somebody can sit. */
 const SOFA_SLACK = 13
@@ -133,7 +151,7 @@ export type SceneInput = {
 /** Everybody, back to front. */
 export function figuresOf({ map, props, roster, motion, player, cat, purring, selected, now }: SceneInput): SceneFigure[] {
   const figures: SceneFigure[] = []
-  const plain = { mirror: false, seated: false, plate: '', plateColor: '', faded: false, selected: false, mug: false }
+  const plain = { mirror: false, seated: false, plate: '', plateColor: '', faded: false, selected: false, mug: false, quiet: false, cheer: false }
   if (cat) {
     const y = (cat.y + CAT_FOOT.h) * TILE.h
     figures.push({
@@ -160,7 +178,7 @@ export function figuresOf({ map, props, roster, motion, player, cat, purring, se
       ...plain,
       key: agent.id,
       kind: 'agent',
-      sprite: person(variantOf(agent.id), facing),
+      sprite: person(agent.variant, facing),
       facing,
       seated,
       x: (at.x + (seated ? SEAT_W : map.foot.w) / 2) * TILE.w,
@@ -170,6 +188,9 @@ export function figuresOf({ map, props, roster, motion, player, cat, purring, se
       plateColor: PLATES[agent.tier],
       faded: agent.faded,
       selected: agent.id === selected,
+      quiet: agent.id !== selected,
+      cheer: !!agent.cheer,
+      ...(agent.asleep && at.path.length === 0 ? { emote: 'zzz' } : {}),
       ...(agent.bubble ? { bubble: agent.bubble } : {})
     })
   }

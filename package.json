@@ -7,7 +7,7 @@
     "build": "node scripts/build.mjs",
     "preview": "node scripts/build.mjs --preview",
     "types": "tsc -p . && tsc -p tsconfig.panel.json",
-    "test": "node scripts/build.mjs --check && node --test tests/panel.ts && orca plugin test ."
+    "test": "node scripts/test.mjs"
   },
   "devDependencies": {
     "@types/jsdom": "30.0.0",

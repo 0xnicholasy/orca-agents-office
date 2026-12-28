@@ -19,6 +19,12 @@ export type OfficeAgent = {
   pose: Pose
   /** Finished or on the way out: drawn faded. */
   faded: boolean
+  /** Which of the drawn people they are. */
+  variant: number
+  /** Just finished well. */
+  cheer?: boolean
+  /** Finished long ago, and nobody has read it yet. */
+  asleep?: boolean
   /** Stays over the person's head for as long as it holds. */
   bubble?: string
 }

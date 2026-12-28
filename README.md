@@ -1,9 +1,9 @@
 # Agents Office
 
 An [Orca](https://www.onorca.dev) plugin that shows your running chats as people in a pixel-art office, in the right
-sidebar. It is the Orca version of the agents-office mod for Claude Code, and it does not need that mod.
+sidebar. There is nothing else to install.
 
-![The office with the list of chats below it](media/screenshot.png)
+![The office with the list of chats below it](media/cover.png)
 
 ## Who is where
 
@@ -20,7 +20,16 @@ Every workspace with a running chat gets its own room. Chats and their subagents
 
 A finished chat leaves a minute after it finished if you have read it. An unread one stays for up to a day.
 
-Name plates of subagents are colored by model. Orca does not say which model a chat itself runs on, so those are grey.
+Each workspace has its own rug, and its room grows with the number of people in it. Point at somebody to see their
+name. Name plates of subagents are colored by model. A chat's own plate is grey, because
+Orca does not say which model it runs on.
+
+## Things to notice
+
+- Somebody who needs you says "Psst!" at reception until you answer.
+- A chat that finishes gets confetti. One whose result you have not read for half an hour falls asleep in the kitchen.
+- The cat likes the desk of whoever has been working the longest.
+- The whiteboard in the Conference room counts what got finished while you watched.
 
 ## Controls
 
@@ -29,6 +38,7 @@ Name plates of subagents are colored by model. Orca does not say which model a c
 - `W` `A` `S` `D` or the arrow keys walk. Clicking the floor walks there. `[` and `]` go to the next room.
 - `E` uses what is next to you: a person, the cat, the coffee machine, the sofa, the water cooler, the whiteboard or
   the servers.
+- `Z`, or the button in the corner, shows the whole office at once.
 - Drag to look around.
 
 With reduced motion on, people appear where they are going instead of walking.

@@ -18,6 +18,10 @@ const HAND_Y = 12
 const SEAT_DROP = 6
 /** The camera covers this share of what is left every 1/60 second. */
 const EASE = 0.25
+/** The largest the whole office is drawn. */
+const MAX_FAR = 0.5
+/** A letter of a name plate, and its edges. */
+const PLATE = { letter: 5.42, edges: 8 }
 /** A press that moves less than this is a click. */
 const DRAG_PX = 5
 
@@ -66,7 +70,7 @@ function place(target: HTMLElement, { left, top, w, h }: Partial<Box>): void {
   if (h !== undefined) target.style.height = `${h}px`
 }
 
-export type Stage = { sync(): void; dispose(): void }
+export type Stage = { sync(): void; far(on: boolean): void; dispose(): void }
 
 /** `picked` gets a clicked person; `opened` one clicked twice. */
 export function createStage(view: HTMLElement, engine: Engine, { picked, opened, ticked }: { picked: (id: string | null) => void; opened: (id: string) => void; ticked: () => void }): Stage {
@@ -81,6 +85,12 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
   let lastFrame = 0
   let timer: ReturnType<typeof setInterval> | null = null
   let gone = false
+  let zoom = 1
+  let far = false
+  let hovered: string | null = null
+
+  const tileW = () => TILE.w * zoom
+  const tileH = () => TILE.h * zoom
 
   function build(next: SceneSet): void {
     set = next
@@ -97,7 +107,7 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
     for (const { x, y, w, h } of next.doors) world.append(element('office-door', { left: x, top: y, w, h }))
     for (const { x, y, w, text } of next.signs) {
       const sign = element('office-sign', { left: x, top: y })
-      sign.style.maxWidth = `${w}px`
+      sign.style.setProperty('--w', `${w}px`)
       sign.textContent = text
       world.append(sign)
     }
@@ -110,15 +120,18 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
   }
 
   function drawTag(it: Drawn): void {
-    const { plate, plateColor, bubble, emote } = it.fig
-    const text = JSON.stringify([plate, plateColor, bubble, emote])
+    const { plate, plateColor, bubble, emote, cheer, key, quiet } = it.fig
+    it.tag.classList.toggle('is-quiet', quiet && hovered !== key)
+    const text = JSON.stringify([plate, plateColor, bubble, emote, cheer])
     if (it.tagText === text) return
     it.tagText = text
     it.tag.replaceChildren()
+    if (cheer) it.tag.append(element('office-cheer'))
     for (const [className, words] of [['office-bubble', bubble], ['office-emote', emote], ['office-plate', plate]] as const) {
       if (!words) continue
       const part = element(className)
       part.textContent = words
+      if (words === 'zzz') part.classList.add('is-asleep')
       if (className === 'office-plate') part.style.backgroundColor = plateColor
       it.tag.append(part)
     }
@@ -204,7 +217,9 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
         leg.style.transform = `translate(${dx}px, ${dy}px)`
       })
       drawExtra(it, y, depth)
-      place(tag, { left: it.at.x, top: box.top - 2 })
+      // A name near an outer wall moves in, so all of it can be read.
+      const half = Math.min((fig.plate.length * PLATE.letter + PLATE.edges) / 2 / zoom, set!.w / 2)
+      place(tag, { left: Math.min(Math.max(it.at.x, half), set!.w - half), top: box.top - 2 })
     }
     return moving
   }
@@ -212,8 +227,11 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
   function drawCamera(now: number): boolean {
     const map = engine.map()
     if (!map) return false
-    const target = viewFor(map, view.clientWidth / TILE.w, view.clientHeight / TILE.h, engine.focus())
-    const to = { x: target.x * TILE.w, y: target.y * TILE.h }
+    // From afar all of the office fits, wall to wall.
+    zoom = far ? Math.min(MAX_FAR, view.clientWidth / (map.columns * TILE.w), view.clientHeight / (map.rows * TILE.h)) : 1
+    world.style.setProperty('--words', String(1 / zoom))
+    const target = viewFor(map, view.clientWidth / tileW(), view.clientHeight / tileH(), engine.focus())
+    const to = { x: target.x * tileW(), y: target.y * tileH() }
     const left = camera ? Math.hypot(to.x - camera.x, to.y - camera.y) : 0
     if (!camera || left < 0.5 || reduced.matches || dragging) camera = to
     else {
@@ -221,9 +239,9 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
       camera = { x: camera.x + (to.x - camera.x) * share, y: camera.y + (to.y - camera.y) * share }
     }
     // A view taller or wider than the office shows it in the middle.
-    const spareX = Math.max(0, (view.clientWidth - map.columns * TILE.w) / 2)
-    const spareY = Math.max(0, (view.clientHeight - map.rows * TILE.h) / 2)
-    world.style.transform = `translate(${Math.round(spareX - camera.x)}px, ${Math.round(spareY - camera.y)}px)`
+    const spareX = Math.max(0, (view.clientWidth - map.columns * tileW()) / 2)
+    const spareY = Math.max(0, (view.clientHeight - map.rows * tileH()) / 2)
+    world.style.transform = `translate(${Math.round(spareX - camera.x)}px, ${Math.round(spareY - camera.y)}px) scale(${zoom})`
     return camera !== to
   }
 
@@ -235,8 +253,8 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
       version = engine.version()
       reconcile(now)
     }
-    const moving = drawFigures(now)
     const easing = drawCamera(now)
+    const moving = drawFigures(now)
     lastFrame = now
     if (moving || easing) request()
   }
@@ -277,7 +295,7 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
     if (event.button !== 0) return
     const map = engine.map()
     if (!map) return
-    const shown = viewFor(map, view.clientWidth / TILE.w, view.clientHeight / TILE.h, engine.focus())
+    const shown = viewFor(map, view.clientWidth / tileW(), view.clientHeight / tileH(), engine.focus())
     press = { x: event.clientX, y: event.clientY, focus: { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 } }
   }
   const move = (event: PointerEvent) => {
@@ -286,7 +304,7 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
     if (!dragging && Math.hypot(dx, dy) < DRAG_PX) return
     if (!dragging) view.setPointerCapture?.(event.pointerId)
     dragging = true
-    engine.drag({ x: press.focus.x - dx / TILE.w, y: press.focus.y - dy / TILE.h })
+    engine.drag({ x: press.focus.x - dx / tileW(), y: press.focus.y - dy / tileH() })
     request()
   }
   const up = () => {
@@ -299,13 +317,22 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
     const id = personAt(event)
     if (id) return picked(id)
     const box = world.getBoundingClientRect()
-    engine.walk({ x: (event.clientX - box.left) / TILE.w, y: (event.clientY - box.top) / TILE.h })
+    engine.walk({ x: (event.clientX - box.left) / tileW(), y: (event.clientY - box.top) / tileH() })
     picked(null)
   }
   const double = (event: MouseEvent) => {
     const id = personAt(event)
     if (id) opened(id)
   }
+  const over = (event: Event) => {
+    const id = personAt(event)
+    if (id === hovered) return
+    const before = hovered
+    hovered = id
+    for (const key of [before, id]) if (key && drawn.has(key)) drawTag(drawn.get(key)!)
+  }
+  view.addEventListener('mouseover', over)
+  view.addEventListener('mouseleave', over)
   view.addEventListener('pointerdown', down)
   view.addEventListener('pointermove', move)
   view.addEventListener('pointerup', up)
@@ -323,6 +350,11 @@ export function createStage(view: HTMLElement, engine: Engine, { picked, opened,
 
   return {
     sync: request,
+    far(on) {
+      far = on
+      camera = null
+      request()
+    },
     dispose() {
       gone = true
       if (timer !== null) clearInterval(timer)

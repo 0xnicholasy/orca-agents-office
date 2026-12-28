@@ -12,6 +12,7 @@ const first = busy.people[0]!
 
 const SCENARIOS: Record<string, Office | null> = {
   busy,
+  asleep: { ...busy, people: busy.people.map((person) => (person.status === 'done' ? { ...person, since: Date.now() - 3_600_000 } : person)) },
   crowd: { ...busy, people: Array.from({ length: 6 }, (_, i) => ({ ...first, id: `chat-${i}`, name: `Chat number ${i + 1}` })) },
   quiet: { ...busy, teams: busy.teams.filter(({ id }) => id === busy.shown), people: [] },
   nowhere: { teams: [], people: [], shown: null },

@@ -1,10 +1,10 @@
 // The Agents Office panel: the office on top, and everybody in it as a list below.
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { LuCircleAlert, LuCircleCheck, LuCircleHelp } from 'react-icons/lu'
+import { LuCat, LuCircleAlert, LuCircleCheck, LuCircleHelp, LuZoomIn, LuZoomOut } from 'react-icons/lu'
 import type { Facing } from '../office/types'
 import type { Office, Person, Status } from '../people'
-import { Button, Callout, LoadingRows, Row, Spinner, StateText, type Tone } from '../ui/controls'
+import { Button, Callout, Empty, IconButton, LoadingRows, Row, Spinner, StateText, type Tone } from '../ui/controls'
 import { useFocusKept, useListNav } from '../ui/list-nav'
 import { useStore } from '../ui/store'
 import { useNow } from '../ui/time'
@@ -18,7 +18,7 @@ import './office.css'
 const KEYS: Record<string, Facing> = { KeyW: 'up', ArrowUp: 'up', KeyA: 'left', ArrowLeft: 'left', KeyS: 'down', ArrowDown: 'down', KeyD: 'right', ArrowRight: 'right' }
 
 function OfficeView({ office }: { office: Office }) {
-  const { caption, selected } = useStore(store)
+  const { caption, far, selected } = useStore(store)
   const view = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage | null>(null)
   const down = useRef<Facing[]>([])
@@ -28,6 +28,8 @@ function OfficeView({ office }: { office: Office }) {
     return () => made.dispose()
   }, [])
   useEffect(() => stage.current?.sync(), [office, selected])
+
+  useEffect(() => stage.current?.far(far), [far])
 
   const hold = (keys: Facing[]) => {
     down.current = keys
@@ -39,6 +41,7 @@ function OfficeView({ office }: { office: Office }) {
     if (direction) {
       if (!event.repeat) hold([...down.current.filter((key) => key !== direction), direction])
     } else if (event.key === ']' || event.key === '[') engine.jump(event.key === ']' ? 1 : -1)
+    else if (event.code === 'KeyZ') store.set({ far: !far })
     else if (event.code === 'KeyE' || event.key === 'Enter') {
       if (event.repeat) return
       const person = engine.use(Date.now())
@@ -54,7 +57,7 @@ function OfficeView({ office }: { office: Office }) {
       {/* The list below says the same in words. */}
       <div
         ref={view}
-        className="office-view"
+        className={far ? 'office-view is-far' : 'office-view'}
         tabIndex={0}
         role="application"
         aria-label={`Office. ${summaryOf(office.people)}. Walk with the arrow keys, press E to use what is next to you.`}
@@ -65,8 +68,11 @@ function OfficeView({ office }: { office: Office }) {
         }}
         onBlur={() => hold([])}
       />
+      <span className="office-zoom">
+        <IconButton icon={far ? LuZoomIn : LuZoomOut} label={far ? 'Look closer' : 'See the whole office'} onClick={() => store.set({ far: !far })} />
+      </span>
       <p className="office-caption">
-        {caption ? <span className="is-news">{caption}</span> : <span className="is-keys">WASD: walk, E: use, [ and ]: next room</span>}
+        {caption ? <span className="is-news">{caption}</span> : <span className="is-keys">Click to walk, E to use things, Z to zoom</span>}
       </p>
     </div>
   )
@@ -99,7 +105,7 @@ function PersonRow({ person, team, now }: { person: Person; team: string; now: n
       >
         <span className="row-line">
           <StateText tone={state?.tone ?? 'working'}>{state?.label ?? (toolName ? `Running ${toolName}` : 'Working')}</StateText>
-          <span className="truncate">{team}</span>
+          {team ? <span className="truncate">{team}</span> : null}
         </span>
       </Row>
       {current ? (
@@ -125,6 +131,13 @@ function People({ office }: { office: Office }) {
   }, [selected])
   const teams = new Map(office.teams.map(({ id, name }) => [id, name]))
   const chats = office.people.filter(({ chat }) => !chat).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || b.since - a.since)
+  if (chats.length === 0) {
+    return (
+      <Empty icon={LuCat} title="Nobody is working">
+        The cat is in charge. Start a chat and somebody walks in.
+      </Empty>
+    )
+  }
   return (
     <div ref={list} className="scroll">
       <h2 className="people-title">{summaryOf(office.people)}</h2>
@@ -136,7 +149,7 @@ function People({ office }: { office: Office }) {
               {office.people
                 .filter((person) => person.chat === chat.id)
                 .map((helper) => (
-                  <PersonRow key={helper.id} person={helper} team={`Helps ${chat.name}`} now={now} />
+                  <PersonRow key={helper.id} person={helper} team="" now={now} />
                 ))}
             </ul>
           </li>

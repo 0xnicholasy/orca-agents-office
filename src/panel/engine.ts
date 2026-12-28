@@ -1,8 +1,9 @@
 // The living office: who is where, what they are doing, and where everybody walks next. It draws nothing and
 // keeps no clock of its own, so the tests can run it tick by tick.
 import { centreOf } from '../office/camera'
-import { spawnCat, stepCat, type Cat, type Random } from '../office/cat'
-import { buildOffice, canStand, CAT_FOOT, carry, DESK_PITCH, MIN_COLUMNS, roomAt, type OfficeMap, type Point } from '../office/map'
+import { hashOf, LOOKS, TEAM_COLORS } from '../office/art'
+import { besideOf, spawnCat, stepCat, type Cat, type Random } from '../office/cat'
+import { buildOffice, canStand, CAT_FOOT, carry, roomAt, type OfficeMap, type Point } from '../office/map'
 import { assignTarget, enter, roomOf, seat, step, walkTo } from '../office/motion'
 import { findPath } from '../office/path'
 import { jumpRoom, spawnPlayer, stepPlayer, walkPlayer, type Player } from '../office/player'
@@ -19,8 +20,13 @@ export const REPORT_MS = 5_000
 const CAPTION_MS = 5_000
 const MUG_MS = 8_000
 const PURR_MS = 3_000
-/** Rooms grow for this many desks; more people than that crowd together. */
-const MAX_DESKS = 4
+/** Rooms grow for this many people; more than that crowd together. */
+const MAX_DESKS = 8
+const MAX_WAITING = 2
+const MAX_ON_BREAK = 3
+const MAX_IN_LAB = 4
+/** Somebody whose result waits this long falls asleep over it. */
+export const ASLEEP_MS = 30 * 60_000
 
 const READS = new Set(['Read', 'Grep', 'Glob', 'NotebookRead', 'LSP'])
 const RUNS = new Set(['Bash', 'BashOutput', 'KillShell', 'Monitor'])
@@ -34,7 +40,17 @@ export function placeFor(tool: string | null, home: RoomId): { room: RoomId; pos
   return { room: home, pose: tool && READS.has(tool) ? 'read' : 'type' }
 }
 
-const COOLER_LINES = ['Cold water. Nice.', 'The cooler gurgles.', 'Somebody refilled the jug.', 'The jug is nearly empty.']
+const COOLER_LINES = ['Cold water. Nice.', 'The cooler gurgles.', 'Somebody refilled the jug. Not one of the agents.', 'The cooler has heard every rumour in this office.']
+
+/** The one fewest others have, starting from the id's own: the same id looks the same whenever it can. */
+function pickLook(id: string, looks: number, taken: Iterable<number>): number {
+  const used = Array<number>(looks).fill(0)
+  for (const look of taken) used[look]! += 1
+  const start = hashOf(id) % looks
+  const least = Math.min(...used)
+  for (let i = 0; i < looks; i++) if (used[(start + i) % looks] === least) return (start + i) % looks
+  return start
+}
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 export function summaryOf(people: readonly Person[]): string {
@@ -72,6 +88,12 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
   const movedAt = new Map<string, number>()
   const finishedAt = new Map<string, number>()
   const teamOf = new Map<string, string>()
+  /** How people and rooms look, and the desks a room has had: none of it changes while they are here. */
+  const personLook = new Map<string, number>()
+  const teamLook = new Map<string, number>()
+  const desksOf = new Map<string, number>()
+  let chatsSeen = 0
+  let finished = 0
   let teams: Team[] = []
   let version = 0
 
@@ -90,18 +112,28 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
   /** Builds the map again when its rooms or its width changed, and keeps everybody where they were in it. */
   function rebuild(now: number): void {
     teams = roomsNow()
+    for (const known of [...teamLook.keys()]) {
+      if (teams.some(({ id }) => id === known)) continue
+      teamLook.delete(known)
+      desksOf.delete(known)
+    }
+    for (const { id } of teams) {
+      if (!teamLook.has(id)) teamLook.set(id, pickLook(id, TEAM_COLORS.length, teamLook.values()))
+      // Two desks is the smallest room there is. Desks stay, or rooms would move each time a subagent finishes.
+      desksOf.set(id, Math.min(MAX_DESKS, Math.max(2, desksOf.get(id) ?? 0, office.people.filter(({ team }) => team === id).length)))
+    }
     // Without any workspace the top row would be one thick wall.
-    const specs = teams.length > 0 ? teams.map(({ id, name }) => ({ id: homeOf(id), label: name })) : [{ id: homeOf(''), label: 'Free desks' }]
-    // Two desks is the narrowest room there is.
-    const busiest = Math.max(2, ...teams.map(({ id }) => office.people.filter(({ team }) => team === id).length))
-    // It never gets narrower again, or rooms would move each time a subagent finishes.
-    const width = Math.max(Math.floor(columns), MIN_COLUMNS, specs.length * (Math.min(busiest, MAX_DESKS) * DESK_PITCH + 1) + 1, map?.columns ?? 0)
-    const key = JSON.stringify([width, specs])
+    const specs = teams.length > 0 ? teams.map(({ id, name }) => ({ id: homeOf(id), label: name, desks: desksOf.get(id)!, look: teamLook.get(id)! })) : [{ id: homeOf(''), label: 'Free desks', desks: 4, look: 0 }]
+    chatsSeen = Math.max(chatsSeen, office.people.filter(({ chat }) => !chat).length)
+    const places = { reception: Math.min(MAX_WAITING, chatsSeen), kitchen: Math.min(MAX_ON_BREAK, chatsSeen), lab: Math.min(MAX_IN_LAB, chatsSeen) }
+    // It never gets narrower again, for the same reason.
+    const width = Math.max(Math.floor(columns), map?.columns ?? 0)
+    const key = JSON.stringify([width, specs, places])
     if (key === mapKey) return
-    mapKey = key
     const old = map
-    const next = buildOffice(width, specs)
+    const next = buildOffice(width, specs, places)
     map = next
+    mapKey = JSON.stringify([next.columns, specs, places])
     set = setOf(next)
     if (!old) {
       player = spawnPlayer(next, playerRoom())
@@ -132,7 +164,8 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
     const home = homeOf(person.team)
     teamOf.set(person.id, person.team)
     const before = roster[person.id]
-    const base = { id: person.id, label: person.name, tier: person.tier, faded: false }
+    if (!personLook.has(person.id)) personLook.set(person.id, pickLook(person.id, LOOKS.length, personLook.values()))
+    const base = { id: person.id, label: person.name, tier: person.tier, faded: false, variant: LOOKS[personLook.get(person.id)!]! }
     if (person.status === 'working') {
       finishedAt.delete(person.id)
       const to = placeFor(person.tool, home)
@@ -140,13 +173,17 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
       roster[person.id] = { ...base, ...(settled ? { room: before.room, pose: before.pose } : to) }
     } else if (person.status === 'needs-you') {
       finishedAt.delete(person.id)
-      roster[person.id] = { ...base, room: 'reception', pose: 'talk', bubble: 'I need you' }
+      roster[person.id] = { ...base, room: 'reception', pose: 'talk', bubble: 'Psst!' }
     } else {
       // Only somebody seen working reports; whoever had finished before is already on a break.
-      if (!finishedAt.has(person.id)) finishedAt.set(person.id, before && !before.faded ? now : -Infinity)
+      if (!finishedAt.has(person.id)) {
+        const seen = !!before && !before.faded
+        finishedAt.set(person.id, seen ? now : -Infinity)
+        if (seen && person.status === 'done') finished += 1
+      }
       const reports = now - finishedAt.get(person.id)! < REPORT_MS
-      const word = person.status === 'failed' ? 'I had to stop' : 'Done!'
-      roster[person.id] = { ...base, faded: !reports, room: reports ? 'reception' : 'kitchen', pose: 'idle', ...(reports ? { bubble: word } : {}) }
+      const word = person.status === 'failed' ? 'Stopped' : 'Done!'
+      roster[person.id] = { ...base, faded: !reports, room: reports ? 'reception' : 'kitchen', pose: 'idle', ...(reports ? { bubble: word, cheer: person.status === 'done' } : { asleep: now - person.since > ASLEEP_MS }) }
     }
     if (before?.room !== roster[person.id]!.room) movedAt.set(person.id, now)
   }
@@ -156,6 +193,7 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
     movedAt.delete(id)
     finishedAt.delete(id)
     teamOf.delete(id)
+    personLook.delete(id)
     if (follow === id) follow = null
   }
 
@@ -172,7 +210,7 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
         continue
       }
       const at = motion[agent.id]
-      roster[agent.id] = { id: agent.id, label: agent.label, tier: agent.tier, room: 'reception', pose: 'idle', faded: true }
+      roster[agent.id] = { id: agent.id, label: agent.label, tier: agent.tier, variant: agent.variant, room: 'reception', pose: 'idle', faded: true }
       motion = walkTo(motion, map, agent.id, exit)
       if (at && (at.x !== exit.x || at.y !== exit.y)) continue
       forget(agent.id)
@@ -188,6 +226,13 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
   function changed<T>(run: () => T): T {
     version += 1
     return run()
+  }
+
+  /** Beside the desk of whoever has worked the longest, once they sit there. */
+  function favourite(): Point | null {
+    const longest = office.people.filter(({ chat, status }) => !chat && status === 'working').sort((a, b) => a.since - b.since)[0]
+    const at = longest && motion[longest.id]
+    return map && at && at.path.length === 0 && roster[longest.id]?.room === homeOf(longest.team) ? besideOf(map, at) : null
   }
 
   function reach(): Target | null {
@@ -238,7 +283,7 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
         }
         if (held) follow = null
       }
-      if (cat && !still()) cat = stepCat(cat, map, now, random)
+      if (cat && !still()) cat = stepCat(cat, map, now, random, favourite())
       if (caption && caption.until <= now) caption = null
       if (purring && purring <= now) purring = 0
       if ([motion, player, cat, caption, purring].some((value, i) => value !== before[i])) version += 1
@@ -297,7 +342,7 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
         else if (target.thing === 'coffee') player = { ...player!, act: { kind: 'mug', until: now + MUG_MS } }
         else if (target.thing === 'sofa') player = { ...player!, path: [], act: { kind: 'sit' } }
         else if (target.thing === 'cooler') say(COOLER_LINES[Math.floor(random() * COOLER_LINES.length)]!, now)
-        else if (target.thing === 'whiteboard') say(summaryOf(office.people), now)
+        else if (target.thing === 'whiteboard') say(`${summaryOf(office.people)}.${finished > 0 ? ` ${count(finished, 'chat')} finished while you watched.` : ''}`, now)
         else {
           const commands = office.people.reduce((sum, person) => sum + person.commands, 0)
           say(commands > 0 ? `${count(commands, 'command')} running in the background` : 'The servers are quiet', now)

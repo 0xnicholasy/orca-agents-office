@@ -36,15 +36,19 @@ export function spawnCat(map: OfficeMap, now: number, random: Random): Cat | nul
   return spot ? { ...spot, facing: 'right', path: [], restUntil: rest(now, random) } : null
 }
 
-/** One tick. The same cat when it stays where it is. */
-export function stepCat(cat: Cat, map: OfficeMap, now: number, random: Random): Cat {
+/** Where the cat likes to sit: beside the chair of somebody at their desk. */
+export const besideOf = (map: OfficeMap, at: Point): Point => ({ x: at.x + map.foot.w + 1, y: at.y + map.foot.h - CAT_FOOT.h })
+
+/** One tick. The same cat when it stays where it is. Half its walks go to `favourite`. */
+export function stepCat(cat: Cat, map: OfficeMap, now: number, random: Random, favourite: Point | null = null): Cat {
   const [next, ...path] = cat.path
   if (next) {
     const facing = next.x < cat.x ? 'left' : next.x > cat.x ? 'right' : cat.facing
     return { ...next, facing, path, restUntil: path.length > 0 ? cat.restUntil : rest(now, random) }
   }
   if (now < cat.restUntil) return cat
-  const to = pick(spotsOf(map), random)
+  const liked = favourite && random() < 0.5 && canStand(forCat(map), favourite.x, favourite.y) ? favourite : null
+  const to = liked ?? pick(spotsOf(map), random)
   const walk = to ? findPath(forCat(map), cat, to) : []
   return walk.length > 0 ? { ...cat, path: walk } : { ...cat, restUntil: rest(now, random) }
 }

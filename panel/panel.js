@@ -14739,6 +14739,12 @@
   }
 
   // node_modules/react-icons/lu/index.mjs
+  function LuZoomOut(props) {
+    return GenIcon({ "tag": "svg", "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "circle", "attr": { "cx": "11", "cy": "11", "r": "8" }, "child": [] }, { "tag": "line", "attr": { "x1": "21", "x2": "16.65", "y1": "21", "y2": "16.65" }, "child": [] }, { "tag": "line", "attr": { "x1": "8", "x2": "14", "y1": "11", "y2": "11" }, "child": [] }] })(props);
+  }
+  function LuZoomIn(props) {
+    return GenIcon({ "tag": "svg", "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "circle", "attr": { "cx": "11", "cy": "11", "r": "8" }, "child": [] }, { "tag": "line", "attr": { "x1": "21", "x2": "16.65", "y1": "21", "y2": "16.65" }, "child": [] }, { "tag": "line", "attr": { "x1": "11", "x2": "11", "y1": "8", "y2": "14" }, "child": [] }, { "tag": "line", "attr": { "x1": "8", "x2": "14", "y1": "11", "y2": "11" }, "child": [] }] })(props);
+  }
   function LuX(props) {
     return GenIcon({ "tag": "svg", "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "path", "attr": { "d": "M18 6 6 18" }, "child": [] }, { "tag": "path", "attr": { "d": "m6 6 12 12" }, "child": [] }] })(props);
   }
@@ -14756,6 +14762,9 @@
   }
   function LuCircleAlert(props) {
     return GenIcon({ "tag": "svg", "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "circle", "attr": { "cx": "12", "cy": "12", "r": "10" }, "child": [] }, { "tag": "line", "attr": { "x1": "12", "x2": "12", "y1": "8", "y2": "12" }, "child": [] }, { "tag": "line", "attr": { "x1": "12", "x2": "12.01", "y1": "16", "y2": "16" }, "child": [] }] })(props);
+  }
+  function LuCat(props) {
+    return GenIcon({ "tag": "svg", "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "path", "attr": { "d": "M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z" }, "child": [] }, { "tag": "path", "attr": { "d": "M8 14v.5" }, "child": [] }, { "tag": "path", "attr": { "d": "M16 14v.5" }, "child": [] }, { "tag": "path", "attr": { "d": "M11.25 16.25h1.5L12 17l-.75-.75Z" }, "child": [] }] })(props);
   }
 
   // src/ui/controls.tsx
@@ -14869,6 +14878,14 @@
         action ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "callout-action", children: action }) : null
       ] }),
       onDismiss ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, { icon: LuX, label: "Dismiss", className: "small", onClick: onDismiss }) : null
+    ] });
+  }
+  function Empty({ icon: Icon, title, children, action }) {
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "empty-title", children: title }),
+      children ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children }) : null,
+      action
     ] });
   }
   function LoadingRows({ label, rows = 6 }) {
@@ -15062,6 +15079,88 @@
   }
   var centreOf = (map, at) => ({ x: at.x + map.foot.w / 2, y: at.y + map.foot.h / 2 });
 
+  // src/office/art.ts
+  var SPRITES = {
+    "armchair": { w: 26, h: 29, scale: 1.5, anchor: "foot", layer: "figure" },
+    "cat-orange-sit": { w: 24, h: 24, scale: 2, anchor: "foot", layer: "figure" },
+    "cat-orange-walk": { w: 31, h: 24, scale: 2, anchor: "foot", layer: "figure" },
+    "chair": { w: 22, h: 31, scale: 2, anchor: "foot", layer: "figure" },
+    "coffee-machine": { w: 36, h: 32, scale: 1.5, anchor: "foot", layer: "figure" },
+    "conference-table": { w: 52, h: 35, scale: 1.5, anchor: "foot", layer: "figure" },
+    "desk-monitor": { w: 43, h: 32, scale: 1.5, anchor: "foot", layer: "figure" },
+    "fridge": { w: 21, h: 35, scale: 2, anchor: "foot", layer: "figure" },
+    "kitchen-counter": { w: 49, h: 31, scale: 1.5, anchor: "foot", layer: "figure" },
+    "mug": { w: 21, h: 21, scale: 0.8, anchor: "foot", layer: "over" },
+    "person1-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person1-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person1-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person1-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person2-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person2-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person2-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person2-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person3-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person3-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person3-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person3-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person4-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person4-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person4-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person4-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person5-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person5-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person5-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person5-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person6-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person6-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person6-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person6-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person7-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person7-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person7-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person7-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person8-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person8-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person8-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "person8-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
+    "phone": { w: 14, h: 26, scale: 1, anchor: "foot", layer: "over" },
+    "plant-small": { w: 16, h: 21, scale: 2, anchor: "foot", layer: "figure" },
+    "plant-tall": { w: 22, h: 35, scale: 1.5, anchor: "foot", layer: "figure" },
+    "printer": { w: 29, h: 31, scale: 1.5, anchor: "foot", layer: "figure" },
+    "reception-desk": { w: 67, h: 29, scale: 1.25, anchor: "foot", layer: "figure" },
+    "server-rack": { w: 26, h: 38, scale: 1.5, anchor: "foot", layer: "figure" },
+    "sofa": { w: 50, h: 30, scale: 1.5, anchor: "foot", layer: "figure" },
+    "wall-clock": { w: 26, h: 26, scale: 1.5, anchor: "top", layer: "wall" },
+    "water-cooler": { w: 15, h: 35, scale: 2, anchor: "foot", layer: "figure" },
+    "whiteboard": { w: 41, h: 33, scale: 1.5, anchor: "foot", layer: "wall" }
+  };
+  var TILE = { w: 8, h: 17 };
+  var SEAT = { deskFootY: 34, lift: 12 };
+  var FLOORS = {
+    corridor: "#2b303b",
+    team: "#2b303b",
+    reception: "#3a3430",
+    conference: "#2b3a3a",
+    kitchen: "#3a3a2b",
+    lab: "#2b2f45",
+    booths: "#3a2b3a"
+  };
+  var PLATES = { haiku: "#4fc3f7", sonnet: "#66bb6a", opus: "#ffb74d", fable: "#ba68c8", grey: "#9e9e9e" };
+  var TEAM_COLORS = [
+    { floor: "#2b303b", rug: "#3b5678" },
+    { floor: "#2c342f", rug: "#456b50" },
+    { floor: "#332e39", rug: "#6b5080" },
+    { floor: "#37312c", rug: "#7d6040" },
+    { floor: "#2a3439", rug: "#38707a" },
+    { floor: "#352f30", rug: "#7d4a54" }
+  ];
+  var LOOKS = [2, 3, 4, 5, 6, 7, 8];
+  function hashOf(id) {
+    let hash = 2166136261;
+    for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 16777619) >>> 0;
+    return hash;
+  }
+
   // src/office/map.ts
   var FOOT = { w: 5, h: 5 };
   var CAT_FOOT = { w: 3, h: 2 };
@@ -15080,23 +15179,31 @@
     { id: "lab", name: "Test Lab" },
     { id: "booths", name: "Booths" }
   ];
-  var MIN_COLUMNS = SHARED.length * (SHARED_MIN_WIDTH + 1) + 1;
-  var shares = (count2, total) => {
-    const base = Math.floor(total / count2);
-    return Array.from({ length: count2 }, (_, i) => i === 0 ? base + total - base * count2 : base);
+  var shares = (needs, total) => {
+    const spare = total - sum(needs);
+    const base = Math.floor(spare / needs.length);
+    return needs.map((need, i) => need + base + (i === 0 ? spare - base * needs.length : 0));
   };
+  var sum = (values) => values.reduce((all, value) => all + value, 0);
+  var teamWidth = ({ desks }) => Math.max(TEAM_MIN_WIDTH, desks * DESK_PITCH - 1);
+  var sharedWidth = (places) => Math.max(SHARED_MIN_WIDTH, (places + 1) * SHARED_PITCH + 1);
   function makeRoom(spec, x, width, top, doorBelow) {
     const span = spec.kind === "team" ? SEAT_W : FOOT.w;
     const pitch = spec.kind === "team" ? DESK_PITCH : SHARED_PITCH;
     const gap2 = pitch - span;
-    const count2 = Math.max(1, Math.floor((width + gap2) / pitch));
-    const offset = Math.floor((width - (pitch * count2 - gap2)) / 2);
+    const fits = Math.max(1, Math.floor((width + gap2) / pitch));
+    const count2 = spec.kind === "team" ? Math.min(fits, spec.desks) : fits;
+    const spare = width - (pitch * count2 - gap2);
+    const offset = spec.kind === "team" ? Math.min(2, Math.floor(spare / 2)) : Math.floor(spare / 2);
     const all = Array.from({ length: count2 }, (_, i) => ({ x: x + offset + pitch * i, y: top + 2 }));
     const doorW = Math.max(FOOT.w, Math.min(FOOT.w * 2, width - 4));
     const stand = doorBelow ? { x: x + Math.floor((width - FOOT.w) / 2), y: top + BAND_ROWS - FOOT.h } : { x: x + width - FOOT.w, y: top };
     const doorX = doorBelow ? stand.x - Math.floor((doorW - FOOT.w) / 2) : stand.x + FOOT.w - doorW;
     return {
-      ...spec,
+      id: spec.id,
+      name: spec.name,
+      kind: spec.kind,
+      look: spec.look,
       bounds: { x, y: top, w: width, h: BAND_ROWS },
       door: Array.from({ length: doorW }, (_, i) => ({ x: doorX + i, y: doorBelow ? top + BAND_ROWS : top - 1 })),
       doorStand: stand,
@@ -15104,19 +15211,21 @@
       anchors: doorBelow ? all : all.filter((a) => Math.abs(a.x - stand.x) >= FOOT.w || Math.abs(a.y - stand.y) >= FOOT.h)
     };
   }
-  function buildOffice(columns, teams) {
-    const width = Math.max(Math.floor(columns), MIN_COLUMNS, teams.length * (TEAM_MIN_WIDTH + 1) + 1);
+  function buildOffice(columns, teams, places = {}) {
+    const teamNeeds = teams.map(teamWidth);
+    const sharedNeeds = SHARED.map(({ id }) => sharedWidth(places[id] ?? 1));
+    const width = Math.max(Math.floor(columns), ...[teamNeeds, sharedNeeds].map((needs) => sum(needs) + needs.length + 1));
     const corridor = { x: 1, y: BAND_ROWS + 2, w: width - 2, h: CORRIDOR_ROWS };
     const rooms = [];
-    const row = (specs, top, doorBelow) => {
+    const row = (specs, needs, top, doorBelow) => {
       let x = 1;
-      shares(specs.length, width - specs.length - 1).forEach((w, i) => {
+      shares(needs, width - specs.length - 1).forEach((w, i) => {
         rooms.push(makeRoom(specs[i], x, w, top, doorBelow));
         x += w + 1;
       });
     };
-    if (teams.length > 0) row(teams.map(({ id, label }) => ({ id, name: label, kind: "team" })), 1, true);
-    row(SHARED.map((spec) => ({ ...spec, kind: spec.id })), corridor.y + corridor.h + 1, false);
+    if (teams.length > 0) row(teams.map(({ id, label, desks, look }) => ({ id, name: label, kind: "team", desks, look })), teamNeeds, 1, true);
+    row(SHARED.map((spec) => ({ ...spec, kind: spec.id, desks: 0, look: 0 })), sharedNeeds, corridor.y + corridor.h + 1, false);
     const tiles = Array.from({ length: ROWS }, () => Array(width).fill("wall"));
     const fill = (r) => {
       for (let y = r.y; y < r.y + r.h; y++) tiles[y].fill("floor", r.x, r.x + r.w);
@@ -15199,14 +15308,16 @@
     const spot = pick(spotsOf(map), random);
     return spot ? { ...spot, facing: "right", path: [], restUntil: rest(now, random) } : null;
   }
-  function stepCat(cat, map, now, random) {
+  var besideOf = (map, at) => ({ x: at.x + map.foot.w + 1, y: at.y + map.foot.h - CAT_FOOT.h });
+  function stepCat(cat, map, now, random, favourite = null) {
     const [next, ...path] = cat.path;
     if (next) {
       const facing = next.x < cat.x ? "left" : next.x > cat.x ? "right" : cat.facing;
       return { ...next, facing, path, restUntil: path.length > 0 ? cat.restUntil : rest(now, random) };
     }
     if (now < cat.restUntil) return cat;
-    const to = pick(spotsOf(map), random);
+    const liked = favourite && random() < 0.5 && canStand(forCat(map), favourite.x, favourite.y) ? favourite : null;
+    const to = liked ?? pick(spotsOf(map), random);
     const walk = to ? findPath(forCat(map), cat, to) : [];
     return walk.length > 0 ? { ...cat, path: walk } : { ...cat, restUntil: rest(now, random) };
   }
@@ -15282,7 +15393,9 @@
   var strideOf = (facing) => facing === "left" || facing === "right" ? 2 : 1;
   function spawnPlayer(map, room) {
     const own = map.rooms.find(({ id }) => id === room) ?? map.rooms.find(({ id }) => id === "reception");
-    return own ? { ...own.doorStand, facing: "down", path: [] } : null;
+    if (!own) return null;
+    const at = own.kind === "team" ? { x: own.doorStand.x, y: map.corridor.y } : own.doorStand;
+    return { ...at, facing: "down", path: [] };
   }
   function stepPlayer(player, map, held, room) {
     if (!canStand(map, player.x, player.y)) return spawnPlayer(map, room) ?? player;
@@ -15324,80 +15437,6 @@
     return walkPlayer(player, map, room.doorStand);
   }
 
-  // src/office/art.ts
-  var SPRITES = {
-    "armchair": { w: 26, h: 29, scale: 1.5, anchor: "foot", layer: "figure" },
-    "cat-orange-sit": { w: 24, h: 24, scale: 2, anchor: "foot", layer: "figure" },
-    "cat-orange-walk": { w: 31, h: 24, scale: 2, anchor: "foot", layer: "figure" },
-    "chair": { w: 22, h: 31, scale: 2, anchor: "foot", layer: "figure" },
-    "coffee-machine": { w: 36, h: 32, scale: 1.5, anchor: "foot", layer: "figure" },
-    "conference-table": { w: 52, h: 35, scale: 1.5, anchor: "foot", layer: "figure" },
-    "desk-monitor": { w: 43, h: 32, scale: 1.5, anchor: "foot", layer: "figure" },
-    "fridge": { w: 21, h: 35, scale: 2, anchor: "foot", layer: "figure" },
-    "kitchen-counter": { w: 49, h: 31, scale: 1.5, anchor: "foot", layer: "figure" },
-    "mug": { w: 21, h: 21, scale: 0.8, anchor: "foot", layer: "over" },
-    "person1-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person1-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person1-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person1-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person2-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person2-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person2-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person2-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person3-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person3-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person3-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person3-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person4-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person4-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person4-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person4-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person5-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person5-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person5-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person5-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person6-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person6-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person6-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person6-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person7-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person7-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person7-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person7-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person8-down": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person8-left": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person8-right": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "person8-up": { w: 24, h: 34, scale: 2, anchor: "foot", layer: "figure" },
-    "phone": { w: 14, h: 26, scale: 1, anchor: "foot", layer: "over" },
-    "plant-small": { w: 16, h: 21, scale: 2, anchor: "foot", layer: "figure" },
-    "plant-tall": { w: 22, h: 35, scale: 1.5, anchor: "foot", layer: "figure" },
-    "printer": { w: 29, h: 31, scale: 1.5, anchor: "foot", layer: "figure" },
-    "reception-desk": { w: 67, h: 29, scale: 1.25, anchor: "foot", layer: "figure" },
-    "server-rack": { w: 26, h: 38, scale: 1.5, anchor: "foot", layer: "figure" },
-    "sofa": { w: 50, h: 30, scale: 1.5, anchor: "foot", layer: "figure" },
-    "wall-clock": { w: 26, h: 26, scale: 1.5, anchor: "top", layer: "wall" },
-    "water-cooler": { w: 15, h: 35, scale: 2, anchor: "foot", layer: "figure" },
-    "whiteboard": { w: 41, h: 33, scale: 1.5, anchor: "foot", layer: "wall" }
-  };
-  var TILE = { w: 8, h: 17 };
-  var SEAT = { deskFootY: 34, lift: 12 };
-  var FLOORS = {
-    corridor: "#2b303b",
-    team: "#2b303b",
-    reception: "#3a3430",
-    conference: "#2b3a3a",
-    kitchen: "#3a3a2b",
-    lab: "#2b2f45",
-    booths: "#3a2b3a"
-  };
-  var PLATES = { haiku: "#4fc3f7", sonnet: "#66bb6a", opus: "#ffb74d", fable: "#ba68c8", grey: "#9e9e9e" };
-  var VARIANTS = 8;
-  function variantOf(id) {
-    let hash = 2166136261;
-    for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 16777619) >>> 0;
-    return hash % VARIANTS + 1;
-  }
-
   // src/office/scene.ts
   var px = (r) => ({ x: r.x * TILE.w, y: r.y * TILE.h, w: r.w * TILE.w, h: r.h * TILE.h });
   function runs(map, kind) {
@@ -15421,6 +15460,8 @@
     lab: [["server-rack", 0.18, 0.7], ["server-rack", 0.4, 0.7], ["desk-monitor", 0.35, 1], ["printer", 0.8, 1], ["wall-clock", 0.72, 0]],
     booths: [["wall-clock", 0.5, 0]]
   };
+  var DECOR = ["whiteboard", "plant-tall", "armchair", "printer", "plant-small", "water-cooler"];
+  var DECOR_PITCH = 8;
   function propsOf(map) {
     const props = [];
     const add = (sprite, x, y) => void props.push({ sprite, x: Math.round(x), y: Math.round(y), layer: SPRITES[sprite].layer });
@@ -15438,7 +15479,11 @@
           add("phone", centre + TILE.w * 2, foot - TILE.h);
         }
       }
-      if (room.kind !== "team") for (const [sprite, fx, fy] of FURNITURE[room.kind]) add(sprite, box.x + box.w * fx, box.y + box.h * fy);
+      if (room.kind === "team") {
+        const free = room.anchors.at(-1).x + SEAT_W + 1;
+        const count2 = Math.floor((room.bounds.x + room.bounds.w - free) / DECOR_PITCH);
+        for (let i = 0; i < count2; i++) add(DECOR[(i + room.look) % DECOR.length], (free + DECOR_PITCH * (i + 0.5)) * TILE.w, box.y + box.h * 0.5);
+      } else for (const [sprite, fx, fy] of FURNITURE[room.kind]) add(sprite, box.x + box.w * fx, box.y + box.h * fy);
     }
     const c = px(map.corridor);
     const floor = c.y + c.h - 2;
@@ -15450,16 +15495,22 @@
     add("wall-clock", c.x + c.w * 0.6, c.y);
     return props;
   }
+  function teamFloor(room) {
+    const { floor, rug } = TEAM_COLORS[room.look % TEAM_COLORS.length];
+    const [first, last] = [room.anchors[0], room.anchors.at(-1)];
+    const under = px({ x: first.x, y: room.bounds.y + 3, w: last.x + SEAT_W - first.x, h: 4 });
+    return [{ ...px(room.bounds), color: floor }, { ...under, h: under.h - 6, color: rug }];
+  }
   var setOf = (map) => ({
     w: map.columns * TILE.w,
     h: map.rows * TILE.h,
-    floors: [{ ...px(map.corridor), color: FLOORS.corridor }, ...map.rooms.map((room) => ({ ...px(room.bounds), color: FLOORS[room.kind] }))],
+    floors: [{ ...px(map.corridor), color: FLOORS.corridor }, ...map.rooms.flatMap((room) => room.kind === "team" ? teamFloor(room) : [{ ...px(room.bounds), color: FLOORS[room.kind] }])],
     walls: runs(map, "wall"),
     doors: runs(map, "door"),
     signs: map.rooms.map((room) => ({ x: room.bounds.x * TILE.w + 4, y: room.bounds.y * TILE.h - 15, w: room.bounds.w * TILE.w - 8, text: room.name })),
     props: propsOf(map)
   });
-  var PLATE_CHARS = 12;
+  var PLATE_CHARS = 32;
   var PLAYER_VARIANT = 1;
   var SOFA_SLACK = 13;
   var person = (variant, facing) => `person${variant}-${facing}`;
@@ -15474,7 +15525,7 @@
   }
   function figuresOf({ map, props, roster, motion, player, cat, purring, selected, now }) {
     const figures = [];
-    const plain = { mirror: false, seated: false, plate: "", plateColor: "", faded: false, selected: false, mug: false };
+    const plain = { mirror: false, seated: false, plate: "", plateColor: "", faded: false, selected: false, mug: false, quiet: false, cheer: false };
     if (cat) {
       const y = (cat.y + CAT_FOOT.h) * TILE.h;
       figures.push({
@@ -15501,7 +15552,7 @@
         ...plain,
         key: agent.id,
         kind: "agent",
-        sprite: person(variantOf(agent.id), facing),
+        sprite: person(agent.variant, facing),
         facing,
         seated,
         x: (at.x + (seated ? SEAT_W : map.foot.w) / 2) * TILE.w,
@@ -15511,6 +15562,9 @@
         plateColor: PLATES[agent.tier],
         faded: agent.faded,
         selected: agent.id === selected,
+        quiet: agent.id !== selected,
+        cheer: !!agent.cheer,
+        ...agent.asleep && at.path.length === 0 ? { emote: "zzz" } : {},
         ...agent.bubble ? { bubble: agent.bubble } : {}
       });
     }
@@ -15581,7 +15635,11 @@
   var CAPTION_MS = 5e3;
   var MUG_MS = 8e3;
   var PURR_MS = 3e3;
-  var MAX_DESKS = 4;
+  var MAX_DESKS = 8;
+  var MAX_WAITING = 2;
+  var MAX_ON_BREAK = 3;
+  var MAX_IN_LAB = 4;
+  var ASLEEP_MS = 30 * 6e4;
   var READS = /* @__PURE__ */ new Set(["Read", "Grep", "Glob", "NotebookRead", "LSP"]);
   var RUNS = /* @__PURE__ */ new Set(["Bash", "BashOutput", "KillShell", "Monitor"]);
   var TALKS = /* @__PURE__ */ new Set(["Agent", "Task", "TaskStop", "SendMessage", "AskUserQuestion"]);
@@ -15591,7 +15649,15 @@
     if (tool && TALKS.has(tool)) return { room: "conference", pose: "talk" };
     return { room: home, pose: tool && READS.has(tool) ? "read" : "type" };
   }
-  var COOLER_LINES = ["Cold water. Nice.", "The cooler gurgles.", "Somebody refilled the jug.", "The jug is nearly empty."];
+  var COOLER_LINES = ["Cold water. Nice.", "The cooler gurgles.", "Somebody refilled the jug. Not one of the agents.", "The cooler has heard every rumour in this office."];
+  function pickLook(id, looks, taken) {
+    const used = Array(looks).fill(0);
+    for (const look of taken) used[look] += 1;
+    const start3 = hashOf(id) % looks;
+    const least = Math.min(...used);
+    for (let i = 0; i < looks; i++) if (used[(start3 + i) % looks] === least) return (start3 + i) % looks;
+    return start3;
+  }
   var count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   function summaryOf(people) {
     const chats = people.filter(({ chat }) => !chat);
@@ -15623,6 +15689,11 @@
     const movedAt = /* @__PURE__ */ new Map();
     const finishedAt = /* @__PURE__ */ new Map();
     const teamOf = /* @__PURE__ */ new Map();
+    const personLook = /* @__PURE__ */ new Map();
+    const teamLook = /* @__PURE__ */ new Map();
+    const desksOf = /* @__PURE__ */ new Map();
+    let chatsSeen = 0;
+    let finished = 0;
     let teams = [];
     let version = 0;
     const homeOf = (team) => `team:${team}`;
@@ -15636,15 +15707,25 @@
     }
     function rebuild(now) {
       teams = roomsNow();
-      const specs = teams.length > 0 ? teams.map(({ id, name }) => ({ id: homeOf(id), label: name })) : [{ id: homeOf(""), label: "Free desks" }];
-      const busiest = Math.max(2, ...teams.map(({ id }) => office.people.filter(({ team }) => team === id).length));
-      const width = Math.max(Math.floor(columns), MIN_COLUMNS, specs.length * (Math.min(busiest, MAX_DESKS) * DESK_PITCH + 1) + 1, map?.columns ?? 0);
-      const key = JSON.stringify([width, specs]);
+      for (const known of [...teamLook.keys()]) {
+        if (teams.some(({ id }) => id === known)) continue;
+        teamLook.delete(known);
+        desksOf.delete(known);
+      }
+      for (const { id } of teams) {
+        if (!teamLook.has(id)) teamLook.set(id, pickLook(id, TEAM_COLORS.length, teamLook.values()));
+        desksOf.set(id, Math.min(MAX_DESKS, Math.max(2, desksOf.get(id) ?? 0, office.people.filter(({ team }) => team === id).length)));
+      }
+      const specs = teams.length > 0 ? teams.map(({ id, name }) => ({ id: homeOf(id), label: name, desks: desksOf.get(id), look: teamLook.get(id) })) : [{ id: homeOf(""), label: "Free desks", desks: 4, look: 0 }];
+      chatsSeen = Math.max(chatsSeen, office.people.filter(({ chat }) => !chat).length);
+      const places = { reception: Math.min(MAX_WAITING, chatsSeen), kitchen: Math.min(MAX_ON_BREAK, chatsSeen), lab: Math.min(MAX_IN_LAB, chatsSeen) };
+      const width = Math.max(Math.floor(columns), map?.columns ?? 0);
+      const key = JSON.stringify([width, specs, places]);
       if (key === mapKey) return;
-      mapKey = key;
       const old = map;
-      const next = buildOffice(width, specs);
+      const next = buildOffice(width, specs, places);
       map = next;
+      mapKey = JSON.stringify([next.columns, specs, places]);
       set = setOf(next);
       if (!old) {
         player = spawnPlayer(next, playerRoom());
@@ -15672,7 +15753,8 @@
       const home = homeOf(person2.team);
       teamOf.set(person2.id, person2.team);
       const before = roster[person2.id];
-      const base = { id: person2.id, label: person2.name, tier: person2.tier, faded: false };
+      if (!personLook.has(person2.id)) personLook.set(person2.id, pickLook(person2.id, LOOKS.length, personLook.values()));
+      const base = { id: person2.id, label: person2.name, tier: person2.tier, faded: false, variant: LOOKS[personLook.get(person2.id)] };
       if (person2.status === "working") {
         finishedAt.delete(person2.id);
         const to = placeFor(person2.tool, home);
@@ -15680,12 +15762,16 @@
         roster[person2.id] = { ...base, ...settled ? { room: before.room, pose: before.pose } : to };
       } else if (person2.status === "needs-you") {
         finishedAt.delete(person2.id);
-        roster[person2.id] = { ...base, room: "reception", pose: "talk", bubble: "I need you" };
+        roster[person2.id] = { ...base, room: "reception", pose: "talk", bubble: "Psst!" };
       } else {
-        if (!finishedAt.has(person2.id)) finishedAt.set(person2.id, before && !before.faded ? now : -Infinity);
+        if (!finishedAt.has(person2.id)) {
+          const seen = !!before && !before.faded;
+          finishedAt.set(person2.id, seen ? now : -Infinity);
+          if (seen && person2.status === "done") finished += 1;
+        }
         const reports = now - finishedAt.get(person2.id) < REPORT_MS;
-        const word = person2.status === "failed" ? "I had to stop" : "Done!";
-        roster[person2.id] = { ...base, faded: !reports, room: reports ? "reception" : "kitchen", pose: "idle", ...reports ? { bubble: word } : {} };
+        const word = person2.status === "failed" ? "Stopped" : "Done!";
+        roster[person2.id] = { ...base, faded: !reports, room: reports ? "reception" : "kitchen", pose: "idle", ...reports ? { bubble: word, cheer: person2.status === "done" } : { asleep: now - person2.since > ASLEEP_MS } };
       }
       if (before?.room !== roster[person2.id].room) movedAt.set(person2.id, now);
     }
@@ -15694,6 +15780,7 @@
       movedAt.delete(id);
       finishedAt.delete(id);
       teamOf.delete(id);
+      personLook.delete(id);
       if (follow === id) follow = null;
     }
     function direct(now) {
@@ -15708,7 +15795,7 @@
           continue;
         }
         const at = motion[agent.id];
-        roster[agent.id] = { id: agent.id, label: agent.label, tier: agent.tier, room: "reception", pose: "idle", faded: true };
+        roster[agent.id] = { id: agent.id, label: agent.label, tier: agent.tier, variant: agent.variant, room: "reception", pose: "idle", faded: true };
         motion = walkTo(motion, map, agent.id, exit);
         if (at && (at.x !== exit.x || at.y !== exit.y)) continue;
         forget(agent.id);
@@ -15722,6 +15809,11 @@
     function changed(run) {
       version += 1;
       return run();
+    }
+    function favourite() {
+      const longest = office.people.filter(({ chat, status }) => !chat && status === "working").sort((a, b) => a.since - b.since)[0];
+      const at = longest && motion[longest.id];
+      return map && at && at.path.length === 0 && roster[longest.id]?.room === homeOf(longest.team) ? besideOf(map, at) : null;
     }
     function reach() {
       return map && set && player ? targetOf2({ map, props: set.props, player, motion, cat }) : null;
@@ -15769,7 +15861,7 @@
           }
           if (held) follow = null;
         }
-        if (cat && !still()) cat = stepCat(cat, map, now, random);
+        if (cat && !still()) cat = stepCat(cat, map, now, random, favourite());
         if (caption && caption.until <= now) caption = null;
         if (purring && purring <= now) purring = 0;
         if ([motion, player, cat, caption, purring].some((value, i) => value !== before[i])) version += 1;
@@ -15825,9 +15917,9 @@
           else if (target.thing === "coffee") player = { ...player, act: { kind: "mug", until: now + MUG_MS } };
           else if (target.thing === "sofa") player = { ...player, path: [], act: { kind: "sit" } };
           else if (target.thing === "cooler") say(COOLER_LINES[Math.floor(random() * COOLER_LINES.length)], now);
-          else if (target.thing === "whiteboard") say(summaryOf(office.people), now);
+          else if (target.thing === "whiteboard") say(`${summaryOf(office.people)}.${finished > 0 ? ` ${count(finished, "chat")} finished while you watched.` : ""}`, now);
           else {
-            const commands = office.people.reduce((sum, person2) => sum + person2.commands, 0);
+            const commands = office.people.reduce((sum2, person2) => sum2 + person2.commands, 0);
             say(commands > 0 ? `${count(commands, "command")} running in the background` : "The servers are quiet", now);
           }
           return null;
@@ -15858,6 +15950,8 @@
   var HAND_Y = 12;
   var SEAT_DROP = 6;
   var EASE = 0.25;
+  var MAX_FAR = 0.5;
+  var PLATE = { letter: 5.42, edges: 8 };
   var DRAG_PX = 5;
   var depthOf = (y) => (100 + Math.round(y)) * 16;
   var LAYER = { floor: 3, wall: 4 };
@@ -15897,6 +15991,11 @@
     let lastFrame = 0;
     let timer2 = null;
     let gone = false;
+    let zoom = 1;
+    let far = false;
+    let hovered = null;
+    const tileW = () => TILE.w * zoom;
+    const tileH = () => TILE.h * zoom;
     function build(next) {
       set = next;
       world.replaceChildren();
@@ -15912,7 +16011,7 @@
       for (const { x, y, w, h } of next.doors) world.append(element("office-door", { left: x, top: y, w, h }));
       for (const { x, y, w, text } of next.signs) {
         const sign = element("office-sign", { left: x, top: y });
-        sign.style.maxWidth = `${w}px`;
+        sign.style.setProperty("--w", `${w}px`);
         sign.textContent = text;
         world.append(sign);
       }
@@ -15924,15 +16023,18 @@
       }
     }
     function drawTag(it) {
-      const { plate, plateColor, bubble, emote } = it.fig;
-      const text = JSON.stringify([plate, plateColor, bubble, emote]);
+      const { plate, plateColor, bubble, emote, cheer, key, quiet } = it.fig;
+      it.tag.classList.toggle("is-quiet", quiet && hovered !== key);
+      const text = JSON.stringify([plate, plateColor, bubble, emote, cheer]);
       if (it.tagText === text) return;
       it.tagText = text;
       it.tag.replaceChildren();
+      if (cheer) it.tag.append(element("office-cheer"));
       for (const [className, words] of [["office-bubble", bubble], ["office-emote", emote], ["office-plate", plate]]) {
         if (!words) continue;
         const part = element(className);
         part.textContent = words;
+        if (words === "zzz") part.classList.add("is-asleep");
         if (className === "office-plate") part.style.backgroundColor = plateColor;
         it.tag.append(part);
       }
@@ -16012,24 +16114,27 @@
           leg.style.transform = `translate(${dx}px, ${dy}px)`;
         });
         drawExtra(it, y, depth);
-        place(tag, { left: it.at.x, top: box.top - 2 });
+        const half = Math.min((fig.plate.length * PLATE.letter + PLATE.edges) / 2 / zoom, set.w / 2);
+        place(tag, { left: Math.min(Math.max(it.at.x, half), set.w - half), top: box.top - 2 });
       }
       return moving;
     }
     function drawCamera(now) {
       const map = engine2.map();
       if (!map) return false;
-      const target = viewFor(map, view.clientWidth / TILE.w, view.clientHeight / TILE.h, engine2.focus());
-      const to = { x: target.x * TILE.w, y: target.y * TILE.h };
+      zoom = far ? Math.min(MAX_FAR, view.clientWidth / (map.columns * TILE.w), view.clientHeight / (map.rows * TILE.h)) : 1;
+      world.style.setProperty("--words", String(1 / zoom));
+      const target = viewFor(map, view.clientWidth / tileW(), view.clientHeight / tileH(), engine2.focus());
+      const to = { x: target.x * tileW(), y: target.y * tileH() };
       const left = camera ? Math.hypot(to.x - camera.x, to.y - camera.y) : 0;
       if (!camera || left < 0.5 || reduced.matches || dragging) camera = to;
       else {
         const share = 1 - Math.pow(1 - EASE, Math.min(100, now - lastFrame) / (1e3 / 60));
         camera = { x: camera.x + (to.x - camera.x) * share, y: camera.y + (to.y - camera.y) * share };
       }
-      const spareX = Math.max(0, (view.clientWidth - map.columns * TILE.w) / 2);
-      const spareY = Math.max(0, (view.clientHeight - map.rows * TILE.h) / 2);
-      world.style.transform = `translate(${Math.round(spareX - camera.x)}px, ${Math.round(spareY - camera.y)}px)`;
+      const spareX = Math.max(0, (view.clientWidth - map.columns * tileW()) / 2);
+      const spareY = Math.max(0, (view.clientHeight - map.rows * tileH()) / 2);
+      world.style.transform = `translate(${Math.round(spareX - camera.x)}px, ${Math.round(spareY - camera.y)}px) scale(${zoom})`;
       return camera !== to;
     }
     function draw(now) {
@@ -16040,8 +16145,8 @@
         version = engine2.version();
         reconcile(now);
       }
-      const moving = drawFigures(now);
       const easing = drawCamera(now);
+      const moving = drawFigures(now);
       lastFrame = now;
       if (moving || easing) request();
     }
@@ -16074,7 +16179,7 @@
       if (event.button !== 0) return;
       const map = engine2.map();
       if (!map) return;
-      const shown = viewFor(map, view.clientWidth / TILE.w, view.clientHeight / TILE.h, engine2.focus());
+      const shown = viewFor(map, view.clientWidth / tileW(), view.clientHeight / tileH(), engine2.focus());
       press = { x: event.clientX, y: event.clientY, focus: { x: shown.x + shown.w / 2, y: shown.y + shown.h / 2 } };
     };
     const move = (event) => {
@@ -16083,7 +16188,7 @@
       if (!dragging && Math.hypot(dx, dy) < DRAG_PX) return;
       if (!dragging) view.setPointerCapture?.(event.pointerId);
       dragging = true;
-      engine2.drag({ x: press.focus.x - dx / TILE.w, y: press.focus.y - dy / TILE.h });
+      engine2.drag({ x: press.focus.x - dx / tileW(), y: press.focus.y - dy / tileH() });
       request();
     };
     const up = () => {
@@ -16095,13 +16200,22 @@
       const id = personAt(event);
       if (id) return picked(id);
       const box = world.getBoundingClientRect();
-      engine2.walk({ x: (event.clientX - box.left) / TILE.w, y: (event.clientY - box.top) / TILE.h });
+      engine2.walk({ x: (event.clientX - box.left) / tileW(), y: (event.clientY - box.top) / tileH() });
       picked(null);
     };
     const double = (event) => {
       const id = personAt(event);
       if (id) opened(id);
     };
+    const over = (event) => {
+      const id = personAt(event);
+      if (id === hovered) return;
+      const before = hovered;
+      hovered = id;
+      for (const key of [before, id]) if (key && drawn2.has(key)) drawTag(drawn2.get(key));
+    };
+    view.addEventListener("mouseover", over);
+    view.addEventListener("mouseleave", over);
     view.addEventListener("pointerdown", down);
     view.addEventListener("pointermove", move);
     view.addEventListener("pointerup", up);
@@ -16118,6 +16232,11 @@
     run();
     return {
       sync: request,
+      far(on) {
+        far = on;
+        camera = null;
+        request();
+      },
       dispose() {
         gone = true;
         if (timer2 !== null) clearInterval(timer2);
@@ -16131,7 +16250,7 @@
   }
 
   // src/panel/state.ts
-  var store = createStore({ office: null, problem: null, selected: null, refused: null, caption: null });
+  var store = createStore({ office: null, problem: null, selected: null, refused: null, caption: null, far: false });
   var engine = createEngine({ still: () => matchMedia("(prefers-reduced-motion: reduce)").matches });
   var POLL_MS = 2e3;
   var timer = null;
@@ -16187,7 +16306,7 @@
   var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
   var KEYS = { KeyW: "up", ArrowUp: "up", KeyA: "left", ArrowLeft: "left", KeyS: "down", ArrowDown: "down", KeyD: "right", ArrowRight: "right" };
   function OfficeView({ office }) {
-    const { caption, selected } = useStore(store);
+    const { caption, far, selected } = useStore(store);
     const view = (0, import_react8.useRef)(null);
     const stage = (0, import_react8.useRef)(null);
     const down = (0, import_react8.useRef)([]);
@@ -16196,6 +16315,7 @@
       return () => made.dispose();
     }, []);
     (0, import_react8.useEffect)(() => stage.current?.sync(), [office, selected]);
+    (0, import_react8.useEffect)(() => stage.current?.far(far), [far]);
     const hold = (keys) => {
       down.current = keys;
       engine.hold(keys.at(-1) ?? null);
@@ -16206,6 +16326,7 @@
       if (direction) {
         if (!event.repeat) hold([...down.current.filter((key) => key !== direction), direction]);
       } else if (event.key === "]" || event.key === "[") engine.jump(event.key === "]" ? 1 : -1);
+      else if (event.code === "KeyZ") store.set({ far: !far });
       else if (event.code === "KeyE" || event.key === "Enter") {
         if (event.repeat) return;
         const person2 = engine.use(Date.now());
@@ -16221,7 +16342,7 @@
         "div",
         {
           ref: view,
-          className: "office-view",
+          className: far ? "office-view is-far" : "office-view",
           tabIndex: 0,
           role: "application",
           "aria-label": `Office. ${summaryOf(office.people)}. Walk with the arrow keys, press E to use what is next to you.`,
@@ -16233,7 +16354,8 @@
           onBlur: () => hold([])
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "office-caption", children: caption ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-news", children: caption }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-keys", children: "WASD: walk, E: use, [ and ]: next room" }) })
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "office-zoom", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(IconButton, { icon: far ? LuZoomIn : LuZoomOut, label: far ? "Look closer" : "See the whole office", onClick: () => store.set({ far: !far }) }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "office-caption", children: caption ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-news", children: caption }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-keys", children: "Click to walk, E to use things, Z to zoom" }) })
     ] });
   }
   var STATUS = {
@@ -16262,7 +16384,7 @@
           onOpen: () => select(current ? null : person2.id),
           children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "row-line", children: [
             /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(StateText, { tone: state?.tone ?? "working", children: state?.label ?? (toolName ? `Running ${toolName}` : "Working") }),
-            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "truncate", children: team })
+            team ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "truncate", children: team }) : null
           ] })
         }
       ),
@@ -16284,11 +16406,14 @@
     }, [selected]);
     const teams = new Map(office.teams.map(({ id, name }) => [id, name]));
     const chats = office.people.filter(({ chat }) => !chat).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || b.since - a.since);
+    if (chats.length === 0) {
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Empty, { icon: LuCat, title: "Nobody is working", children: "The cat is in charge. Start a chat and somebody walks in." });
+    }
     return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { ref: list, className: "scroll", children: [
       /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "people-title", children: summaryOf(office.people) }),
       /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("ul", { className: "rows", children: chats.map((chat) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("li", { className: "person", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("ul", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PersonRow, { person: chat, team: teams.get(chat.team) ?? "", now }),
-        office.people.filter((person2) => person2.chat === chat.id).map((helper) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PersonRow, { person: helper, team: `Helps ${chat.name}`, now }, helper.id))
+        office.people.filter((person2) => person2.chat === chat.id).map((helper) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PersonRow, { person: helper, team: "", now }, helper.id))
       ] }) }, chat.id)) })
     ] });
   }

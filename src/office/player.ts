@@ -17,10 +17,12 @@ const FACINGS = Object.keys(DELTA) as Facing[]
 /** Tiles are twice as tall as wide, so walking sideways takes two a tick to look as fast. */
 const strideOf = (facing: Facing) => (facing === 'left' || facing === 'right' ? 2 : 1)
 
-/** Beside the door of `room`, else of the reception. */
+/** In the corridor at the door of `room`, else inside the reception's: nobody sits there. */
 export function spawnPlayer(map: OfficeMap, room: string): Player | null {
   const own = map.rooms.find(({ id }) => id === room) ?? map.rooms.find(({ id }) => id === 'reception')
-  return own ? { ...own.doorStand, facing: 'down', path: [] } : null
+  if (!own) return null
+  const at = own.kind === 'team' ? { x: own.doorStand.x, y: map.corridor.y } : own.doorStand
+  return { ...at, facing: 'down', path: [] }
 }
 
 /** One tick: a held direction wins over a path. Walls stop the player, people do not. */

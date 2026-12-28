@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "agents-office",
   "name": "Agents Office",
-  "version": "0.1.0",
-  "description": "Every running chat as a person in a pixel-art office in Orca's sidebar. They walk to the lab to run commands, to the phone booths to search the web and to reception when they need you. Walk around, pet the cat, and open any chat.",
+  "version": "1.0.0",
+  "description": "Your running agents as people in a pixel-art office in Orca's sidebar. They sit down to edit, walk to the lab to run commands, take a phone booth to search the web, and wait at reception when they need you. Walk around, stroke the cat, open any chat.",
   "author": {
     "name": "0xnicholasy",
     "url": "https://github.com/0xnicholasy"
@@ -11,6 +11,22 @@
   "repository": "https://github.com/0xnicholasy/orca-agents-office",
   "license": "MIT",
   "icon": "media/icon.png",
+  "cover": {
+    "path": "media/cover.png",
+    "alt": "A pixel-art office with people at desks and in a test lab, beside the list of the chats they stand for"
+  },
+  "screenshots": [
+    {
+      "path": "media/screenshot-office.png",
+      "caption": "Somebody waiting at reception needs your answer. Click them, then open the chat.",
+      "alt": "The Agents Office panel with a selected person at reception and their question in the list below"
+    },
+    {
+      "path": "media/screenshot-far.png",
+      "caption": "Press Z to see the whole office at once.",
+      "alt": "The whole office drawn small, with a room for each workspace and the shared rooms below"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.300"
   },
