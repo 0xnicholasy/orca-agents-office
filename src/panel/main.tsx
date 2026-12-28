@@ -68,12 +68,12 @@ function OfficeView({ office }: { office: Office }) {
         }}
         onBlur={() => hold([])}
       />
-      <span className="office-zoom">
+      <div className="office-foot">
+        <p className="office-caption">
+          {caption ? <span className="is-news">{caption}</span> : <span className="is-keys">Click to walk, E to use things, Z to zoom</span>}
+        </p>
         <IconButton icon={far ? LuZoomIn : LuZoomOut} label={far ? 'Look closer' : 'See the whole office'} onClick={() => store.set({ far: !far })} />
-      </span>
-      <p className="office-caption">
-        {caption ? <span className="is-news">{caption}</span> : <span className="is-keys">Click to walk, E to use things, Z to zoom</span>}
-      </p>
+      </div>
     </div>
   )
 }

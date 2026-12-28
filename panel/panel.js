@@ -15489,8 +15489,14 @@
     const floor = c.y + c.h - 2;
     add("plant-small", c.x + 24, floor);
     add("plant-small", c.x + c.w - 24, floor);
-    add("sofa", c.x + c.w * 0.25, floor);
-    add("water-cooler", c.x + c.w * 0.75, floor);
+    const doors = map.rooms.filter(({ kind }) => kind === "team").map(({ doorStand }) => (doorStand.x + map.foot.w / 2) * TILE.w);
+    const clear = (x) => {
+      const free = (at) => at > c.x + 80 && at < c.x + c.w - 80 && doors.every((door) => Math.abs(door - at) >= 72);
+      for (let off = 0; off < c.w; off += TILE.w) for (const at of [x - off, x + off]) if (free(at)) return at;
+      return x;
+    };
+    add("sofa", clear(c.x + c.w * 0.25), floor);
+    add("water-cooler", clear(c.x + c.w * 0.75), floor);
     add("wall-clock", c.x + c.w * 0.4, c.y);
     add("wall-clock", c.x + c.w * 0.6, c.y);
     return props;
@@ -16354,8 +16360,10 @@
           onBlur: () => hold([])
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "office-zoom", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(IconButton, { icon: far ? LuZoomIn : LuZoomOut, label: far ? "Look closer" : "See the whole office", onClick: () => store.set({ far: !far }) }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "office-caption", children: caption ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-news", children: caption }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-keys", children: "Click to walk, E to use things, Z to zoom" }) })
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "office-foot", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "office-caption", children: caption ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-news", children: caption }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-keys", children: "Click to walk, E to use things, Z to zoom" }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(IconButton, { icon: far ? LuZoomIn : LuZoomOut, label: far ? "Look closer" : "See the whole office", onClick: () => store.set({ far: !far }) })
+      ] })
     ] });
   }
   var STATUS = {

@@ -29,13 +29,11 @@
   height: 190px;
 }
 
-.office-zoom {
-  position: absolute;
-  z-index: 4;
-  top: 6px;
-  right: 6px;
-  border-radius: 6px;
-  background: var(--bg);
+.office-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-inline-end: 6px;
 }
 
 .office-view:focus-visible {
@@ -229,7 +227,7 @@
 
 .office-caption {
   overflow: hidden;
-  flex: none;
+  flex: 1;
   height: 24px;
   padding: 0 12px;
   color: var(--muted);
