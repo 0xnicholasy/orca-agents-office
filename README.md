@@ -39,7 +39,9 @@ Orca does not say which model it runs on.
 - `W` `A` `S` `D` or the arrow keys walk. Clicking the floor walks there. `[` and `]` go to the next room.
 - `E` uses what is next to you: a person, the cat, the coffee machine, the sofa, the water cooler, the whiteboard or
   the servers.
-- `Z`, or the button under the office, shows a part of it larger. Drag to look around there.
+- `R`, or the footprints button, lets you wander: you stroll from room to room by yourself, sit on the sofa, get a
+  coffee or stroke the cat. Walk with the keys or a click to take over; you wander on a few seconds later.
+- `Z`, or the magnifier button, shows a part of it larger. Drag to look around there.
 
 With reduced motion on, people appear where they are going instead of walking.
 

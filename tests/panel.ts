@@ -14,7 +14,7 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false
 })
-const { createEngine, headOf, findPath, TILE, placeFor, REPORT_MS, DWELL_MS, TICK_MS, roomAt, canStand, officeOf, NOW, PLACES, WORKTREES } = (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]!.contents).toString('base64')}`)) as typeof import('../src/panel/engine.ts') &
+const { createEngine, YIELD_MS, headOf, findPath, TILE, placeFor, REPORT_MS, DWELL_MS, TICK_MS, roomAt, canStand, officeOf, NOW, PLACES, WORKTREES } = (await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]!.contents).toString('base64')}`)) as typeof import('../src/panel/engine.ts') &
   Pick<typeof import('../src/office/map.ts'), 'roomAt' | 'canStand'> &
   Pick<typeof import('../src/office/path.ts'), 'findPath'> &
   Pick<typeof import('../src/office/art.ts'), 'TILE'> &
@@ -163,6 +163,39 @@ test('the player walks, is stopped by walls and visits every room', () => {
     seen.add(roomAt(map, view.engine.player()!.x, view.engine.player()!.y))
   }
   assert.equal(seen.size, map.rooms.length)
+})
+
+test('wandering visits rooms by itself, gives way to you, and stops', () => {
+  let seed = 1
+  const engine = createEngine({ random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 })
+  engine.resize(420, 600, 0)
+  engine.update(office(person('a')), 0)
+  let now = 0
+  const seen = new Set<string | undefined>()
+  const pass = (ms: number) => {
+    for (const end = now + ms; now < end; ) {
+      engine.tick((now += TICK_MS))
+      const { x, y } = engine.player()!
+      assert.ok(canStand(engine.map()!, x, y))
+      seen.add(roomAt(engine.map()!, x, y))
+    }
+  }
+  const spot = () => `${engine.player()!.x},${engine.player()!.y}`
+  engine.wander(true)
+  pass(5 * 60_000)
+  assert.equal([...seen].filter(Boolean).length, engine.map()!.rooms.length)
+  engine.hold('up')
+  pass(3_000)
+  engine.hold(null)
+  const yours = spot()
+  pass(YIELD_MS - TICK_MS)
+  assert.equal(spot(), yours)
+  pass(10_000)
+  assert.notEqual(spot(), yours)
+  engine.wander(false)
+  const last = spot()
+  pass(60_000)
+  assert.equal(spot(), last)
 })
 
 test('nothing changes in an office where nobody moves', () => {

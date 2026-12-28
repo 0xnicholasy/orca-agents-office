@@ -1,7 +1,7 @@
 // The Agents Office panel: the office on top, and everybody in it as a list below.
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { LuCat, LuCircleAlert, LuCircleCheck, LuCircleHelp, LuZoomIn, LuZoomOut } from 'react-icons/lu'
+import { LuCat, LuCircleAlert, LuCircleCheck, LuCircleHelp, LuFootprints, LuZoomIn, LuZoomOut } from 'react-icons/lu'
 import type { Facing } from '../office/types'
 import type { Office, Person, Status } from '../people'
 import { Button, Callout, Empty, IconButton, LoadingRows, Row, Spinner, StateText, type Tone } from '../ui/controls'
@@ -11,14 +11,14 @@ import { useNow } from '../ui/time'
 import { TooltipLayer } from '../ui/tooltip'
 import { summaryOf } from './engine'
 import { createStage, type Stage } from './stage'
-import { engine, open, refresh, select, showCaption, start, store } from './state'
+import { engine, open, refresh, select, showCaption, start, still, store, wander } from './state'
 import '../ui/ui.css'
 import './office.css'
 
 const KEYS: Record<string, Facing> = { KeyW: 'up', ArrowUp: 'up', KeyA: 'left', ArrowLeft: 'left', KeyS: 'down', ArrowDown: 'down', KeyD: 'right', ArrowRight: 'right' }
 
 function OfficeView({ office }: { office: Office }) {
-  const { caption, close, selected } = useStore(store)
+  const { caption, close, selected, wandering } = useStore(store)
   const view = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage | null>(null)
   const down = useRef<Facing[]>([])
@@ -42,7 +42,9 @@ function OfficeView({ office }: { office: Office }) {
       if (!event.repeat) hold([...down.current.filter((key) => key !== direction), direction])
     } else if (event.key === ']' || event.key === '[') engine.jump(event.key === ']' ? 1 : -1)
     else if (event.code === 'KeyZ') store.set({ close: !close })
-    else if (event.code === 'KeyE' || event.key === 'Enter') {
+    else if (event.code === 'KeyR' && !still()) {
+      if (!event.repeat) wander()
+    } else if (event.code === 'KeyE' || event.key === 'Enter') {
       if (event.repeat) return
       const person = engine.use(Date.now())
       if (person && person === selected) void open(person)
@@ -72,6 +74,8 @@ function OfficeView({ office }: { office: Office }) {
         <p className="office-caption">
           {caption ? <span className="is-news">{caption}</span> : <span className="is-keys">Click to walk, E to use things, Z to zoom</span>}
         </p>
+        {/* With reduced motion nobody walks. */}
+        {still() ? null : <IconButton icon={LuFootprints} label={wandering ? 'Stop wandering' : 'Wander around'} active={wandering} onClick={wander} />}
         <IconButton icon={close ? LuZoomOut : LuZoomIn} label={close ? 'See the whole office' : 'Look closer'} onClick={() => store.set({ close: !close })} />
       </div>
     </div>

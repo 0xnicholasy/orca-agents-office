@@ -14754,6 +14754,9 @@
   function LuLoaderCircle(props) {
     return GenIcon({ "tag": "svg", "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "path", "attr": { "d": "M21 12a9 9 0 1 1-6.219-8.56" }, "child": [] }] })(props);
   }
+  function LuFootprints(props) {
+    return GenIcon({ "tag": "svg", "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "path", "attr": { "d": "M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z" }, "child": [] }, { "tag": "path", "attr": { "d": "M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z" }, "child": [] }, { "tag": "path", "attr": { "d": "M16 17h4" }, "child": [] }, { "tag": "path", "attr": { "d": "M4 13h4" }, "child": [] }] })(props);
+  }
   function LuCircleHelp(props) {
     return GenIcon({ "tag": "svg", "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "circle", "attr": { "cx": "12", "cy": "12", "r": "10" }, "child": [] }, { "tag": "path", "attr": { "d": "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" }, "child": [] }, { "tag": "path", "attr": { "d": "M12 17h.01" }, "child": [] }] })(props);
   }
@@ -15640,6 +15643,9 @@
   var CAPTION_MS = 5e3;
   var MUG_MS = 8e3;
   var PURR_MS = 3e3;
+  var LINGER_MS = 2500;
+  var SOFA_MS = 1e4;
+  var YIELD_MS = 8e3;
   var MAX_DESKS = 8;
   var ZOOMS = [1, 0.75, 0.625, 0.5, 0.4];
   var ASLEEP_MS = 30 * 6e4;
@@ -15673,7 +15679,7 @@
     ];
     return parts.flatMap(([n, word]) => n > 0 ? [`${n} ${word}`] : []).join(", ") || "Nobody is working";
   }
-  function createEngine({ random = Math.random, still = () => false } = {}) {
+  function createEngine({ random = Math.random, still: still2 = () => false } = {}) {
     let office = { teams: [], people: [], shown: null };
     let space = { w: 0, h: 0 };
     let zoom = 1;
@@ -15690,6 +15696,9 @@
     let caption = null;
     let purring = 0;
     let begun = false;
+    let wandering = false;
+    let strolling = false;
+    let leaveAt = 0;
     const movedAt = /* @__PURE__ */ new Map();
     const finishedAt = /* @__PURE__ */ new Map();
     const teamOf = /* @__PURE__ */ new Map();
@@ -15826,8 +15835,49 @@
       const at = longest && motion[longest.id];
       return map && at && at.path.length === 0 && roster[longest.id]?.room === homeOf(longest.team) ? besideOf(map, at) : null;
     }
-    function reach() {
-      return map && set && player ? targetOf2({ map, props: set.props, player, motion, cat }) : null;
+    function reach(at = player) {
+      return map && set && at ? targetOf2({ map, props: set.props, player: at, motion, cat }) : null;
+    }
+    function act(target, now) {
+      if (target.kind === "cat") purring = now + PURR_MS;
+      else if (target.thing === "coffee") player = { ...player, act: { kind: "mug", until: now + MUG_MS } };
+      else if (target.thing === "sofa") player = { ...player, path: [], act: { kind: "sit" } };
+      else if (target.thing === "cooler") say(COOLER_LINES[Math.floor(random() * COOLER_LINES.length)], now);
+      else if (target.thing === "whiteboard") say(`${summaryOf(office.people)}.${finished > 0 ? ` ${count(finished, "chat")} finished while you watched.` : ""}`, now);
+      else {
+        const commands = office.people.reduce((sum, person2) => sum + person2.commands, 0);
+        say(commands > 0 ? `${count(commands, "command")} running in the background` : "The servers are quiet", now);
+      }
+    }
+    function somewhere() {
+      if (!map || !player) return null;
+      const here = roomAt(map, player.x, player.y);
+      const rooms = map.rooms.filter(({ id }) => id !== here);
+      const { bounds } = rooms[Math.floor(random() * rooms.length)];
+      const { foot } = map;
+      const free = [];
+      for (let i = 0; i < 12; i++) {
+        const at = { x: bounds.x + Math.floor(random() * (bounds.w - foot.w + 1)), y: bounds.y + Math.floor(random() * (bounds.h - foot.h + 1)) };
+        if (canStand(map, at.x, at.y) && Object.values(motion).every(({ x, y }) => Math.abs(x - at.x) >= foot.w || Math.abs(y - at.y) >= foot.h)) free.push(at);
+      }
+      const useful = random() < 0.7 ? free.find((at) => (reach({ ...player, ...at })?.kind ?? "agent") !== "agent") : void 0;
+      return useful ?? free[0] ?? null;
+    }
+    function wander2(now) {
+      if (!wandering || !map || !player || still2()) return;
+      if (held || player.path.length > 0 && !strolling) {
+        strolling = false;
+        leaveAt = now + YIELD_MS;
+      } else if (player.path.length === 0 && strolling) {
+        strolling = false;
+        const target = reach();
+        if (target && target.kind !== "agent") act(target, now);
+        leaveAt = now + (player.act?.kind === "sit" ? SOFA_MS : LINGER_MS) * (1 + random());
+      } else if (player.path.length === 0 && now >= leaveAt) {
+        const to = somewhere();
+        if (to) player = walkPlayer(player, map, to);
+        strolling = player.path.length > 0;
+      }
     }
     const engine2 = {
       /** Goes up whenever there is something new to draw. */
@@ -15863,17 +15913,18 @@
         if (!map) return;
         const before = [motion, player, cat, caption, purring];
         direct(now);
-        motion = step(motion, still());
+        motion = step(motion, still2());
         if (player) {
           player = stepPlayer(player, map, held, playerRoom());
-          if (still() && player.path.length > 0) player = { ...player, ...player.path.at(-1), path: [] };
+          if (still2() && player.path.length > 0) player = { ...player, ...player.path.at(-1), path: [] };
           if (player.act?.kind === "mug" && player.act.until <= now) {
             const { act: _act, ...rest2 } = player;
             player = rest2;
           }
           if (held) follow = null;
+          wander2(now);
         }
-        if (cat && !still()) cat = stepCat(cat, map, now, random, favourite());
+        if (cat && !still2()) cat = stepCat(cat, map, now, random, favourite());
         if (caption && caption.until <= now) caption = null;
         if (purring && purring <= now) purring = 0;
         if ([motion, player, cat, caption, purring].some((value, i) => value !== before[i])) version += 1;
@@ -15885,9 +15936,18 @@
       jump(by) {
         if (map && player) {
           player = jumpRoom(player, map, by);
+          strolling = false;
           follow = null;
           version += 1;
         }
+      },
+      /** Lets you walk about by yourself. Walking with the keys or a click takes over for a while. */
+      wander(on) {
+        wandering = on;
+        leaveAt = 0;
+        if (!on && strolling && player) player = { ...player, path: [] };
+        strolling = false;
+        version += 1;
       },
       /** Walks to a clicked tile: the player's feet end up there, or as near as the walls allow. */
       walk(to) {
@@ -15898,6 +15958,7 @@
           for (const [dx, dy] of far === 0 ? [[0, 0]] : [[0, -far], [0, far], [-far, 0], [far, 0], [-far, -far], [far, -far], [-far, far], [far, far]]) {
             if (!canStand(map, x + dx, y + dy)) continue;
             player = walkPlayer(player, map, { x: x + dx, y: y + dy });
+            strolling = false;
             follow = null;
             version += 1;
             return;
@@ -15925,15 +15986,8 @@
         if (!target || !player) return null;
         return changed(() => {
           if (target.kind === "agent") return target.id;
-          if (target.kind === "cat") purring = now + PURR_MS;
-          else if (target.thing === "coffee") player = { ...player, act: { kind: "mug", until: now + MUG_MS } };
-          else if (target.thing === "sofa") player = { ...player, path: [], act: { kind: "sit" } };
-          else if (target.thing === "cooler") say(COOLER_LINES[Math.floor(random() * COOLER_LINES.length)], now);
-          else if (target.thing === "whiteboard") say(`${summaryOf(office.people)}.${finished > 0 ? ` ${count(finished, "chat")} finished while you watched.` : ""}`, now);
-          else {
-            const commands = office.people.reduce((sum, person2) => sum + person2.commands, 0);
-            say(commands > 0 ? `${count(commands, "command")} running in the background` : "The servers are quiet", now);
-          }
+          act(target, now);
+          leaveAt = now + YIELD_MS;
           return null;
         });
       },
@@ -16272,8 +16326,9 @@
   }
 
   // src/panel/state.ts
-  var store = createStore({ office: null, problem: null, selected: null, refused: null, caption: null, close: false });
-  var engine = createEngine({ still: () => matchMedia("(prefers-reduced-motion: reduce)").matches });
+  var store = createStore({ office: null, problem: null, selected: null, refused: null, caption: null, close: false, wandering: false });
+  var still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var engine = createEngine({ still });
   var POLL_MS = 2e3;
   var timer = null;
   var asking = false;
@@ -16302,6 +16357,11 @@
     engine.select(id);
     store.set({ selected: id, refused: null });
   }
+  function wander() {
+    const wandering = !store.get().wandering;
+    engine.wander(wandering);
+    store.set({ wandering });
+  }
   async function open(id) {
     store.set({ refused: null });
     try {
@@ -16328,7 +16388,7 @@
   var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
   var KEYS = { KeyW: "up", ArrowUp: "up", KeyA: "left", ArrowLeft: "left", KeyS: "down", ArrowDown: "down", KeyD: "right", ArrowRight: "right" };
   function OfficeView({ office }) {
-    const { caption, close, selected } = useStore(store);
+    const { caption, close, selected, wandering } = useStore(store);
     const view = (0, import_react8.useRef)(null);
     const stage = (0, import_react8.useRef)(null);
     const down = (0, import_react8.useRef)([]);
@@ -16349,7 +16409,9 @@
         if (!event.repeat) hold([...down.current.filter((key) => key !== direction), direction]);
       } else if (event.key === "]" || event.key === "[") engine.jump(event.key === "]" ? 1 : -1);
       else if (event.code === "KeyZ") store.set({ close: !close });
-      else if (event.code === "KeyE" || event.key === "Enter") {
+      else if (event.code === "KeyR" && !still()) {
+        if (!event.repeat) wander();
+      } else if (event.code === "KeyE" || event.key === "Enter") {
         if (event.repeat) return;
         const person2 = engine.use(Date.now());
         if (person2 && person2 === selected) void open(person2);
@@ -16378,6 +16440,7 @@
       ),
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "office-foot", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "office-caption", children: caption ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-news", children: caption }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "is-keys", children: "Click to walk, E to use things, Z to zoom" }) }),
+        still() ? null : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(IconButton, { icon: LuFootprints, label: wandering ? "Stop wandering" : "Wander around", active: wandering, onClick: wander }),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(IconButton, { icon: close ? LuZoomOut : LuZoomIn, label: close ? "See the whole office" : "Look closer", onClick: () => store.set({ close: !close }) })
       ] })
     ] });

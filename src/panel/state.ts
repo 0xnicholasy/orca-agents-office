@@ -13,10 +13,13 @@ export type State = {
   caption: string | null
   /** Part of the office, drawn larger. */
   close: boolean
+  /** You walk about by yourself. */
+  wandering: boolean
 }
 
-export const store = createStore<State>({ office: null, problem: null, selected: null, refused: null, caption: null, close: false })
-export const engine = createEngine({ still: () => matchMedia('(prefers-reduced-motion: reduce)').matches })
+export const store = createStore<State>({ office: null, problem: null, selected: null, refused: null, caption: null, close: false, wandering: false })
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const engine = createEngine({ still })
 
 const POLL_MS = 2_000
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -47,6 +50,12 @@ export async function refresh(): Promise<void> {
 export function select(id: string | null): void {
   engine.select(id)
   store.set({ selected: id, refused: null })
+}
+
+export function wander(): void {
+  const wandering = !store.get().wandering
+  engine.wander(wandering)
+  store.set({ wandering })
 }
 
 export async function open(id: string): Promise<void> {

@@ -23,6 +23,11 @@ const SIGN = 18
 const CAPTION_MS = 5_000
 const MUG_MS = 8_000
 const PURR_MS = 3_000
+/** Somebody who wanders stays this long where they got to, up to twice as long, and longer on the sofa. */
+const LINGER_MS = 2_500
+const SOFA_MS = 10_000
+/** After you walked yourself, wandering waits this long. */
+export const YIELD_MS = 8_000
 /** Rooms grow for this many people; more than that crowd together. */
 const MAX_DESKS = 8
 /** How large the office can be drawn. At these sizes a pixel of the art covers whole pixels of a sharp screen, or nearly. */
@@ -88,6 +93,10 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
   let caption: { text: string; until: number } | null = null
   let purring = 0
   let begun = false
+  /** You wander about by yourself, from `leaveAt` on; `strolling` is a walk that you did not choose. */
+  let wandering = false
+  let strolling = false
+  let leaveAt = 0
   /** When somebody last changed rooms, and when they finished, as seen here. */
   const movedAt = new Map<string, number>()
   const finishedAt = new Map<string, number>()
@@ -247,8 +256,55 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
     return map && at && at.path.length === 0 && roster[longest.id]?.room === homeOf(longest.team) ? besideOf(map, at) : null
   }
 
-  function reach(): Target | null {
-    return map && set && player ? targetOf({ map, props: set.props, player, motion, cat }) : null
+  function reach(at = player): Target | null {
+    return map && set && at ? targetOf({ map, props: set.props, player: at, motion, cat }) : null
+  }
+
+  /** Uses something the player stands next to. */
+  function act(target: Exclude<Target, { kind: 'agent' }>, now: number): void {
+    if (target.kind === 'cat') purring = now + PURR_MS
+    else if (target.thing === 'coffee') player = { ...player!, act: { kind: 'mug', until: now + MUG_MS } }
+    else if (target.thing === 'sofa') player = { ...player!, path: [], act: { kind: 'sit' } }
+    else if (target.thing === 'cooler') say(COOLER_LINES[Math.floor(random() * COOLER_LINES.length)]!, now)
+    else if (target.thing === 'whiteboard') say(`${summaryOf(office.people)}.${finished > 0 ? ` ${count(finished, 'chat')} finished while you watched.` : ''}`, now)
+    else {
+      const commands = office.people.reduce((sum, person) => sum + person.commands, 0)
+      say(commands > 0 ? `${count(commands, 'command')} running in the background` : 'The servers are quiet', now)
+    }
+  }
+
+  /** Somewhere in another room where nobody stands, more often than not next to something to use. */
+  function somewhere(): Point | null {
+    if (!map || !player) return null
+    const here = roomAt(map, player.x, player.y)
+    const rooms = map.rooms.filter(({ id }) => id !== here)
+    const { bounds } = rooms[Math.floor(random() * rooms.length)]!
+    const { foot } = map
+    const free: Point[] = []
+    for (let i = 0; i < 12; i++) {
+      const at = { x: bounds.x + Math.floor(random() * (bounds.w - foot.w + 1)), y: bounds.y + Math.floor(random() * (bounds.h - foot.h + 1)) }
+      if (canStand(map, at.x, at.y) && Object.values(motion).every(({ x, y }) => Math.abs(x - at.x) >= foot.w || Math.abs(y - at.y) >= foot.h)) free.push(at)
+    }
+    const useful = random() < 0.7 ? free.find((at) => (reach({ ...player!, ...at })?.kind ?? 'agent') !== 'agent') : undefined
+    return useful ?? free[0] ?? null
+  }
+
+  /** One tick of wandering: a walk, a moment with what is there, and on to the next room. */
+  function wander(now: number): void {
+    if (!wandering || !map || !player || still()) return
+    if (held || (player.path.length > 0 && !strolling)) {
+      strolling = false
+      leaveAt = now + YIELD_MS
+    } else if (player.path.length === 0 && strolling) {
+      strolling = false
+      const target = reach()
+      if (target && target.kind !== 'agent') act(target, now)
+      leaveAt = now + (player.act?.kind === 'sit' ? SOFA_MS : LINGER_MS) * (1 + random())
+    } else if (player.path.length === 0 && now >= leaveAt) {
+      const to = somewhere()
+      if (to) player = walkPlayer(player, map, to)
+      strolling = player.path.length > 0
+    }
   }
 
   const engine = {
@@ -295,6 +351,7 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
           player = rest
         }
         if (held) follow = null
+        wander(now)
       }
       if (cat && !still()) cat = stepCat(cat, map, now, random, favourite())
       if (caption && caption.until <= now) caption = null
@@ -309,9 +366,18 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
     jump(by: 1 | -1): void {
       if (map && player) {
         player = jumpRoom(player, map, by)
+        strolling = false
         follow = null
         version += 1
       }
+    },
+    /** Lets you walk about by yourself. Walking with the keys or a click takes over for a while. */
+    wander(on: boolean): void {
+      wandering = on
+      leaveAt = 0
+      if (!on && strolling && player) player = { ...player, path: [] }
+      strolling = false
+      version += 1
     },
     /** Walks to a clicked tile: the player's feet end up there, or as near as the walls allow. */
     walk(to: Point): void {
@@ -322,6 +388,7 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
         for (const [dx, dy] of far === 0 ? [[0, 0]] : [[0, -far], [0, far], [-far, 0], [far, 0], [-far, -far], [far, -far], [-far, far], [far, far]]) {
           if (!canStand(map, x + dx!, y + dy!)) continue
           player = walkPlayer(player, map, { x: x + dx!, y: y + dy! })
+          strolling = false
           follow = null
           version += 1
           return
@@ -351,15 +418,9 @@ export function createEngine({ random = Math.random, still = () => false }: { ra
       if (!target || !player) return null
       return changed(() => {
         if (target.kind === 'agent') return target.id
-        if (target.kind === 'cat') purring = now + PURR_MS
-        else if (target.thing === 'coffee') player = { ...player!, act: { kind: 'mug', until: now + MUG_MS } }
-        else if (target.thing === 'sofa') player = { ...player!, path: [], act: { kind: 'sit' } }
-        else if (target.thing === 'cooler') say(COOLER_LINES[Math.floor(random() * COOLER_LINES.length)]!, now)
-        else if (target.thing === 'whiteboard') say(`${summaryOf(office.people)}.${finished > 0 ? ` ${count(finished, 'chat')} finished while you watched.` : ''}`, now)
-        else {
-          const commands = office.people.reduce((sum, person) => sum + person.commands, 0)
-          say(commands > 0 ? `${count(commands, 'command')} running in the background` : 'The servers are quiet', now)
-        }
+        act(target, now)
+        // Time to read what it says.
+        leaveAt = now + YIELD_MS
         return null
       })
     },
