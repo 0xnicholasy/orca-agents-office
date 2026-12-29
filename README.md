@@ -5,6 +5,17 @@ sidebar. There is nothing else to install.
 
 ![The office with the list of chats below it](media/cover.png)
 
+## Install
+
+1. In Orca, open **Settings → Plugins**.
+2. If the community catalog is not added yet, choose **Add marketplace** with URL
+   `https://github.com/stablyai/orca-community-plugins.git` and ref `main`.
+3. Search for **Agents Office** and choose **Install**.
+
+From a terminal: `orca plugin install 0xnicholasy/orca-agents-office`.
+
+Orca shows the access the plugin asks for before it installs (see [Access](#access)).
+
 ## Who is where
 
 Every workspace with a running chat gets its own room. Chats and their subagents move as they work:
